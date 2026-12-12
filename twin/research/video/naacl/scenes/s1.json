@@ -1,0 +1,5 @@
+{"url": "http://localhost:8080/courses/neurosymbolic-ai/module-01/office.html", "settle": 22,
+ "pre": [["eval", "window.scrollTo(0,0)"]],
+ "steps": [["wait", 4], ["move", "text:h1,h2:Virtual office hours", 2.0], ["wait", 6.3], ["mark", "goto"],
+           ["goto", "http://localhost:8080/index.html", 1.5], ["scroll", "[aria-label='Course directory']", 230, 1.5],
+           ["eval", "window.__ptr(700, 620, 0)"], ["wait", 2.2]]}

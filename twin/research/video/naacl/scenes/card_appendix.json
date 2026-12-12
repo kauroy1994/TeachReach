@@ -1,0 +1,1 @@
+{"url": "../cards/appendix.html", "settle": 2, "inject": ["document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='#__ptr{display:none!important}';document.head.append(s)})"], "steps": [["wait", 1.0]]}

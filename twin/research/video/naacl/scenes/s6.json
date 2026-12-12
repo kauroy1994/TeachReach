@@ -1,0 +1,9 @@
+{"url": "http://localhost:8080/courses/research-mentoring/module-01/index.html", "settle": 6,
+ "pre": [["scroll", "#workbench", 70, 0.8]],
+ "steps": [["wait", 0.6], ["click", "#workbench select", 1.0],
+           ["eval", "(() => { const s = document.querySelector('#workbench select'); s.value = 'R3'; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); return s.value; })()"],
+           ["wait", 1.2], ["ring", "#workbench [role=status], #workbench .status, #workbench table", 2.6], ["unring"],
+           ["scroll", "#notebook", 120, 1.4], ["move", "text:#notebook a:Open in Colab", 0.8], ["ring", "#notebook", 2.4, "Save the result for the meeting"], ["unring"],
+           ["scroll", "#meeting", 90, 1.5], ["wait", 0.8],
+           ["move", "text:#meeting li:overturn", 1.0],
+           ["ring", "text:#meeting li:overturn", 5.0, "What observation would overturn the claim?"], ["unring"], ["wait", 0.5]]}

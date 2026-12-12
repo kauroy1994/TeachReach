@@ -1,0 +1,36 @@
+# LAM (aigc3d/LAM, branch feat/windows) on Windows, Python 3.11, torch 2.11.0+cu128 (installed separately first).
+# Adapted from LAM's requirements.txt (written for Python 3.10 + torch 2.3):
+#   numpy 1.23.0 -> 1.23.5 (1.23.0 has no Python 3.11 wheels; tensorflow 2.12 needs <1.24)
+#   diffusers/accelerate pinned to 2024 releases compatible with huggingface_hub 0.23.2 / transformers 4.41.2
+#   diffusers MUST be 0.32.2 (newest compatible with huggingface_hub 0.23.2 = what LAM's unpinned install resolved to).
+#   0.30.3 imports fine but its Attention/JointAttnProcessor2_0 differ, and LAM then renders pure noise. Verified 4 Dec 2026.
+#   xformers 0.0.26.post1 dropped (built for torch 2.3)
+#   CUDA extensions (pytorch3d, diff-gaussian-rasterization, nvdiffrast, simple-knn) are built by tools\lam\build_extensions.bat
+pymcubes==0.1.6
+omegaconf==2.3.0
+moviepy==1.0.3
+pandas==2.2.3
+transformers==4.41.2
+numpy==1.23.5
+trimesh==4.4.9
+opencv_python_headless==4.11.0.86
+tensorflow==2.12.0
+face-detection-tflite==0.6.0
+scikit-image==0.20.0
+jaxlib==0.4.30
+gradio==3.44.3
+huggingface_hub==0.23.2
+diffusers==0.32.2
+accelerate==0.31.0
+Cython
+tyro
+einops
+plyfile
+jaxtyping
+typeguard
+loguru
+ninja
+# runtime deps of the source-built extensions (they are installed with --no-deps)
+iopath
+# external/landmark_detection imports scipy.integrate.simps (removed in scipy 1.14)
+scipy==1.13.1

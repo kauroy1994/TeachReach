@@ -1,0 +1,114 @@
+{
+  "_note": "Every model and component of the teacher twin, with source, pinned version and licence (checked Dec 2026; re-check before commercial use). Run-time models are installed by tools/voice/setup_voice.sh into TWIN_HOME (default ~/teachreach-twin); head-building models by tools/lam/wsl_setup_lam.sh into ~/lam. Nothing here is stored in the repository except the vendored renderer.",
+  "assets": [
+    {
+      "name": "FLAME 2023 Open",
+      "role": "parametric head model",
+      "source": "https://flame.is.tue.mpg.de/ (registration/download)",
+      "licence": "CC-BY-4.0 (older FLAME versions are NON-COMMERCIAL)",
+      "status": "not used (would replace FLAME 2023 for commercial use)"
+    },
+    {
+      "name": "LAM code",
+      "role": "one-shot Gaussian head + renderer",
+      "source": "https://github.com/aigc3d/LAM",
+      "licence": "Apache-2.0 (code)",
+      "status": "head building only: tools/lam/wsl_setup_lam.sh, commit 3166feb"
+    },
+    {
+      "name": "LAM-20K weights",
+      "role": "one-shot head model",
+      "source": "https://huggingface.co/3DAIGC/LAM-20K",
+      "licence": "CONFLICT: GitHub LICENSE_WEIGHT = CC BY-NC 4.0 (non-commercial); HF model card tag = apache-2.0. Treat as NON-COMMERCIAL until clarified (checked 4 Dec 2026)",
+      "size": "model.safetensors 2.36 GB",
+      "status": "head building only: downloaded by wsl_setup_lam.sh (stage weights), revision f489b1a8cc06ad48e9833c0324f3f4708c38dbd5"
+    },
+    {
+      "name": "LAM_human_model assets",
+      "role": "FLAME-based assets used by LAM",
+      "source": "https://huggingface.co/3DAIGC/LAM-assets",
+      "licence": "Bundles flame2023.pkl = FLAME 2023 (NON-COMMERCIAL), not FLAME 2023 Open. Pickles statically scanned clean 4 Dec 2026 (tools/lam/scan_pickles.py); HF 'Suspicious' flag = legacy pickle formats",
+      "size": "LAM_assets.tar 297 MB, LAM_human_model.tar 123 MB, thirdparties.tar 1.16 GB, thirdparty_models.tar 969 MB (HF scanner flags this one 'Suspicious', likely pickled weights - inspect before loading)",
+      "status": "head building only: LAM_assets.tar + thirdparty_models.tar downloaded by wsl_setup_lam.sh, revision 284d3198e8a89cefba386ef83cb5f19034ff3910, pickles scanned by tools/lam/scan_pickles.py"
+    },
+    {
+      "name": "LAM Audio2Expression",
+      "role": "audio -> ARKit blendshapes",
+      "source": "https://github.com/aigc3d/LAM_Audio2Expression",
+      "licence": "Apache-2.0 (code + weights, HF 3DAIGC/LAM_audio2exp)",
+      "status": "run time: tools/voice/setup_voice.sh, code commit 02a703c, weights LAM_audio2exp_streaming.tar at HF revision 0fe5f4dbb283ec7d9c01688681e6e4b6ac314858; runs in the voice venv (transformers 5.15 needs eager attention for its wav2vec2)",
+      "size": "LAM_audio2exp_streaming.tar 373 MB (checkpoint 408.5 MB, scanned clean: tensors only)"
+    },
+    {
+      "name": "Qwen3-TTS 12Hz 0.6B Base",
+      "role": "voice cloning TTS (streaming)",
+      "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "licence": "Apache-2.0 (code + weights)",
+      "size": "2.4 GB",
+      "status": "run time: tools/voice/setup_voice.sh, HF revision 5d83992436eae1d760afd27aff78a71d676296fc"
+    },
+    {
+      "name": "faster-qwen3-tts 0.5.4",
+      "role": "CUDA-graph streaming runtime for Qwen3-TTS (first audio 0.35-0.65 s, ~3x real time on RTX 5070)",
+      "source": "https://github.com/andimarafioti/faster-qwen3-tts",
+      "licence": "MIT (repo LICENSE, checked 4 Dec 2026)",
+      "status": "run time: tools/voice/requirements-voice.txt (transformers 5.15.1)"
+    },
+    {
+      "name": "gaussian-splat-renderer-for-lam 0.0.9-alpha.2",
+      "role": "LAM WebGL renderer (browser)",
+      "source": "https://www.npmjs.com/package/gaussian-splat-renderer-for-lam",
+      "licence": "MIT",
+      "status": "vendored and patched in web/vendor/lam-renderer (npm integrity verified)"
+    },
+    {
+      "name": "LAM sample_oac.tar",
+      "role": "ARKit template FBX + animation.glb for the web head export",
+      "source": "https://virutalbuy-public.oss-cn-hangzhou.aliyuncs.com/share/aigc3d/data/LAM/sample_oac.tar",
+      "licence": "part of LAM (check with the LAM weights licence)",
+      "size": "7 MB, sha256 5b69908f...",
+      "status": "head export only: downloaded by wsl_setup_lam.sh (stage export) into ~/dl/sample_oac"
+    },
+    {
+      "name": "Blender 4.2.16 LTS",
+      "role": "FBX -> GLB, vertex order (export only)",
+      "source": "https://download.blender.org/release/Blender4.2/",
+      "licence": "GPL-3.0 (tool, not shipped)",
+      "status": "head export only: downloaded by wsl_setup_lam.sh (stage export) into ~/software/blender"
+    },
+    {
+      "name": "HRAvatar",
+      "role": "optional: video-trained relightable head",
+      "source": "https://github.com/Pixel-Talk/HRAvatar",
+      "licence": "Apache-2.0 per a benchmark listing - unconfirmed; depends on FLAME/SMIRK",
+      "status": "not used"
+    },
+    {
+      "name": "Qwen3 4B Instruct (qwen3:4b-instruct)",
+      "role": "default brain through Ollama",
+      "source": "https://ollama.com/library/qwen3",
+      "licence": "Apache-2.0",
+      "size": "2.5 GB",
+      "status": "run time: ollama pull qwen3:4b-instruct"
+    }
+  ],
+  "hardware_note": "NVIDIA GPU with 12 GB+ and driver 570+ (CUDA 12.8). Head-building extensions are compiled for the local GPU architecture.",
+  "tested_versions": {
+    "voice service": "Ubuntu 24.04 (WSL2), Python 3.12, torch 2.11.0+cu128, transformers 5.15.1, faster-qwen3-tts 0.5.4; RTX 5070 12 GB and RTX 5090 32 GB, Windows driver 570+",
+    "head building": {
+      "where": "WSL2 Ubuntu 24.04, ~/lam (see tools/lam/README.md)",
+      "LAM": "aigc3d/LAM 3166feb (feat/windows)",
+      "torch": "2.11.0+cu128",
+      "python": "3.10.22",
+      "cuda_toolkit": "12.8.93",
+      "extensions": {
+        "chumpy": "580566e",
+        "simple-knn": "60f461f",
+        "diff-gaussian-rasterization": "8829d14",
+        "nvdiffrast (ShenhanQian backface-culling)": "2271858",
+        "pytorch3d": "590f163 (0.7.9)"
+      },
+      "verified": "all extensions run on RTX 5070 (sm_120); LAM-20K loads, 835/835 tensors, 2.2 GiB VRAM"
+    }
+  }
+}

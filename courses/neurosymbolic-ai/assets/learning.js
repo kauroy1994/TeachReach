@@ -125,11 +125,13 @@
       one("#no-faq").hidden = entries.some(v => !v.hidden);
     });
     for (const btn of all("[data-listen]")) btn.addEventListener("click",() => {
+      // Teacher twin 3D head (assets/tutor/twin.js), when its server is running.
+      if (window.TeachReachTwin?.speak(btn.closest("details").querySelector("p").textContent)) return;
       if (!window.speechSynthesis) {feedback(btn,"Narration is unavailable in this browser.");return;}
       speechSynthesis.cancel();
       speechSynthesis.speak(new SpeechSynthesisUtterance(btn.closest("details").querySelector("p").textContent));
     });
-    for (const btn of all("[data-stop]")) btn.addEventListener("click",() => window.speechSynthesis?.cancel());
+    for (const btn of all("[data-stop]")) btn.addEventListener("click",() => { window.TeachReachTwin?.stop(); window.speechSynthesis?.cancel(); });
     window.addEventListener("pagehide",() => window.speechSynthesis?.cancel());
   }
 })();

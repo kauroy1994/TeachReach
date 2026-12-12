@@ -31,6 +31,7 @@ function setVoiceButtons(label,playing){
 }
 function stop({resetStatus=true}={}){
   state.playbackToken++;
+  if(state.playing)window.TeachReachTwin?.stop(false);
   if(voiceSupported)window.speechSynthesis.cancel();
   state.playing=false;
   $('avatarStage').classList.remove('speaking');
@@ -76,8 +77,20 @@ function splitSpeech(text){
   }
   return chunks;
 }
+// Teacher twin 3D head (assets/tutor/twin.js): speaks the whole answer in the teacher's voice.
+function twinSpeak(){
+  stop({resetStatus:false});
+  const token=state.playbackToken;
+  const done=()=>{if(token!==state.playbackToken)return;state.playing=false;setVoiceButtons('▶ Listen again',false);displayStatus('Finished. Choose another question or listen again.')};
+  if(!window.TeachReachTwin.speak(state.chosen.answer,{onend:done}))return false;
+  state.playing=true;
+  setVoiceButtons('↻ Replay explanation',true);
+  displayStatus('The professor is explaining.');
+  return true;
+}
 function startSpeaking(){
   if(!state.chosen)return;
+  if(window.TeachReachTwin?.active&&twinSpeak())return;
   if(!voiceSupported){displayStatus('Speech playback is unavailable in this browser. Open office hours in Chrome, Edge, or Safari.');return;}
   stop({resetStatus:false});
   const token=state.playbackToken;

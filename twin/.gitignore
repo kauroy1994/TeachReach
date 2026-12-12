@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+bridge/
+output/
+voices/*
+!voices/README.md
+research/video/naacl/rec/
+research/video/naacl/sent/
+research/video/naacl/*.mp4
+research/video/naacl/*.srt

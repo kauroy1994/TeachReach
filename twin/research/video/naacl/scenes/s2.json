@@ -1,0 +1,115 @@
+{
+ "url": "http://localhost:8080/courses/ml-foundations/module-01/office.html",
+ "settle": 24,
+ "pre": [
+  [
+   "scroll",
+   ".room-panel-head",
+   330,
+   1.5
+  ]
+ ],
+ "steps": [
+  [
+   "wait",
+   0.6
+  ],
+  [
+   "click",
+   "text:#topicFilters button:Models",
+   1.0
+  ],
+  [
+   "wait",
+   0.4
+  ],
+  [
+   "click",
+   "text:#faqList button, #faqList [role=button], #faqList div:predicted score of 55",
+   1.0
+  ],
+  [
+   "wait",
+   0.9
+  ],
+  [
+   "click",
+   "#voiceBtn",
+   0.9
+  ],
+  [
+   "mark",
+   "listen"
+  ],
+  [
+   "waitaudio",
+   6.1
+  ],
+  [
+   "click",
+   "#stopVoice",
+   0.6
+  ],
+  [
+   "mark",
+   "stopped"
+  ],
+  [
+   "wait",
+   0.2
+  ],
+  [
+   "ring",
+   "#voiceBtn",
+   1.6,
+   "Replay a passage"
+  ],
+  [
+   "unring"
+  ],
+  [
+   "scroll",
+   "[data-tr-tutor]",
+   110,
+   1.0
+  ],
+  [
+   "move",
+   "[data-tr-tutor] textarea",
+   0.4
+  ],
+  [
+   "ring",
+   "[data-tr-tutor] textarea",
+   1.9,
+   "Ask a follow-up in your own words"
+  ],
+  [
+   "unring"
+  ],
+  [
+   "scroll",
+   ".answer-actions",
+   520,
+   1.0
+  ],
+  [
+   "move",
+   "text:.answer-actions a:Classroom slides",
+   0.4
+  ],
+  [
+   "mark",
+   "course"
+  ],
+  [
+   "ring",
+   ".answer-actions",
+   2.6,
+   "Course material behind the answer"
+  ],
+  [
+   "unring"
+  ]
+ ]
+}

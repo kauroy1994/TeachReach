@@ -1,0 +1,83 @@
+# TeachReach teacher twin - configuration (docs/CONFIGURATION.md explains every setting).
+# Paths are relative to this twin/ folder. Restart the server (run.bat / run.sh) after a change.
+
+teacher:
+  # Persona of the stand-alone twin page (http://127.0.0.1:8000), which answers from the files in course/.
+  name: "Demo Teacher"
+  course: "Sample course: Computer Graphics (files in twin/course)"
+  style_notes: "Warm, patient, uses short concrete examples, asks a check-for-understanding question now and then."
+  handoff_topics: [grades, extensions, accommodations, mental health, personal issues, academic integrity cases]
+
+brain:
+  # ollama     = local model through Ollama (default; free, offline, runs on the GPU)
+  # claude_api = Anthropic API (environment variable ANTHROPIC_API_KEY)
+  # gemini     = Google Gemini API (environment variable GEMINI_API_KEY)
+  # file_bridge = a person answers by hand through the bridge/ folder (for testing without any model)
+  provider: ollama
+  timeout_seconds: 900
+  claude_api:
+    model: claude-haiku-5-5
+    strong_model: claude-sonnet-5-5   # used for "why / compare / derive" questions
+  gemini:
+    model: gemini-3.1-flash-lite
+  ollama:
+    model: qwen3:4b-instruct   # ~2.5 GB; use the -instruct model (qwen3:4b "thinks" for up to a minute per answer)
+    url: http://localhost:11434
+    num_ctx: 4096      # prompts are ~1,300-1,900 tokens
+    keep_alive: 30m
+
+voice:
+  # Cloned voice + face motion from the GPU voice service (tools/voice/run_voice.sh).
+  # If it is not running, pages fall back to the browser's built-in voice and a simple mouth movement.
+  enabled: true
+  url: ws://127.0.0.1:8100/speak
+  # Named voice prompts: <path>.wav (~20-30 s of clear speech) + <path>.txt (its exact words), relative to twin/.
+  # No recordings ship with the repo: record your own (voices/README.md). Unknown or missing names use "default".
+  voices:
+    default: voices/default
+    # roy: voices/roy          # example: a second voice, picked by a course below with  voice: roy
+
+avatar:
+  # 3D head (Gaussian-splat LAM head exported by tools/lam/export_web_avatar.py); "" = simple 2D placeholder face.
+  # Shipped heads (used with permission, for TeachReach only): closeup_t03_j3 = Yuqi Zhou, cs483_t20 = Prof. Kaushik Roy.
+  asset: assets/closeup_t03_j3.zip
+
+embed:
+  # The 3D head inside TeachReach's office-hours pages (web/embed/teachreach-twin.js).
+  # Only pages from these origins may load the head and use ws://<server>/embed/ws.
+  allowed_origins: ["http://localhost:8080", "http://127.0.0.1:8080"]
+  teachreach:
+    # TeachReach's published passages, built from the repo root by:  python scripts/build_tutor_index.py
+    sources: ../tutor-worker/generated/sources.json
+    teacher:
+      name: "Prof. Roy"
+      course: "TeachReach"
+      style_notes: "Warm, patient, uses short concrete examples from the module, asks a check-for-understanding question now and then."
+      handoff_topics: [grades, extensions, accommodations, mental health, personal issues, academic integrity cases]
+    module_boost: 1.5   # prefer passages from the student's current module
+    # Per-course head, voice and persona (key = the folder under courses/). Unlisted courses use avatar.asset,
+    # the "default" voice and the teacher above.
+    courses:
+      ml-foundations:            # CS 483/583
+        avatar: assets/cs483_t20.zip
+        # voice: roy             # uncomment after adding voices.roy above
+        teacher:
+          name: "Prof. Roy"
+          course: "CS 483/583 Machine Learning Foundations"
+      neurosymbolic-ai:          # CS 691
+        teacher:
+          name: "Yuqi Zhou"
+          course: "CS 691 Neurosymbolic Artificial Intelligence"
+      research-mentoring:        # CS 696
+        teacher:
+          name: "Yuqi Zhou"
+          course: "CS 696 Graduate Research Mentoring"
+
+retrieval:
+  top_k: 4
+  chunk_words: 180
+  overlap_words: 30
+
+server:
+  host: 127.0.0.1
+  port: 8000
