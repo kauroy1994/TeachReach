@@ -142,7 +142,22 @@ async function verify(container, siteKey) {
 }
 
 const unavailable = "The live tutor is unavailable right now. You can register your question for the instructor.";
+
+// Teacher twin (assets/tutor/twin.js), when its server is running: it answers from the published TeachReach
+// passages itself and the 3D head speaks the answer. A hand-off topic becomes "uncovered" (register the question).
+async function twinAnswer(module, question, status) {
+  status.textContent = "The professor is thinking…";
+  const answer = await window.TeachReachTwin.ask(module, question);
+  const references = (answer.references || []).filter(ref => sourceURL(ref.url)).slice(0, 3);
+  if (answer.handoff || !answer.text || !references.length) return {status: "uncovered"};
+  return {status: "answered", claims: [{text: answer.text, references}]};
+}
+
 async function liveAnswer(module, question, history, challenge, status) {
+  if (window.TeachReachTwin?.canAsk) {
+    try { return await twinAnswer(module, question, status); }
+    catch { /* twin server stopped: fall through to the hosted tutor */ }
+  }
   let config;
   try {
     const response = await fetch(worker + "/config", {signal: AbortSignal.timeout(8000)});
@@ -226,6 +241,12 @@ function attach(host) {
   field.required = true;
   label.htmlFor = field.id;
   const notice = element("p", "Questions requiring live AI and your two most recent answered questions are sent to OpenAI. Use only course-related information you are comfortable sharing.", "tr-tutor-notice");
+  // With a local teacher twin (twin/ folder) the questions go to its server on this computer instead.
+  const twinNotice = () => {
+    notice.textContent = "The local teacher twin is running: new questions and your two most recent answered questions go to its server on this computer and the brain set in twin/config.yaml (a local model by default). Use only course-related information you are comfortable sharing.";
+  };
+  if (window.TeachReachTwin?.active) twinNotice();
+  else document.addEventListener("teachreach-twin-ready", twinNotice, { once: true });
   const actions = element("div", "", "tr-tutor-actions");
   const submit = element("button", "Ask question");
   submit.type = "submit";
@@ -263,6 +284,7 @@ function attach(host) {
     field.value = "";
     status.textContent = "Answer ready with references.";
     turn.focus();
+    window.TeachReachTwin?.speak(claims.map(claim => claim.text).join(" "));
   }
 
   function showPrepared(row, question = row.question) {

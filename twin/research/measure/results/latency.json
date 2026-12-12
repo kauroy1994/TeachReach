@@ -1,0 +1,55 @@
+{
+ "date": "2026-12-04",
+ "retrieval_ms": 0.02,
+ "first_audio_after_reply_s": {
+  "median": 0.5,
+  "max": 0.561,
+  "min": 0.498
+ },
+ "bridge_reply_s_median": 1.325,
+ "note": "LLM time not included (instant stand-in); bridge polling adds ~1 s that an API brain would not.",
+ "runs": [
+  {
+   "question": "What is ray tracing?",
+   "reply_s": 1.338,
+   "first_audio_s": 0.498,
+   "audio_s": 26.32,
+   "chunks": 28
+  },
+  {
+   "question": "What does the model matrix do?",
+   "reply_s": 1.316,
+   "first_audio_s": 0.532,
+   "audio_s": 38.56,
+   "chunks": 41
+  },
+  {
+   "question": "Why do we use homogeneous coordinates?",
+   "reply_s": 1.325,
+   "first_audio_s": 0.561,
+   "audio_s": 19.12,
+   "chunks": 20
+  },
+  {
+   "question": "What is a BVH?",
+   "reply_s": 1.315,
+   "first_audio_s": 0.498,
+   "audio_s": 32.4,
+   "chunks": 34
+  },
+  {
+   "question": "When is assignment 3 due?",
+   "reply_s": 1.331,
+   "first_audio_s": 0.501,
+   "audio_s": 17.76,
+   "chunks": 19
+  },
+  {
+   "question": "What will I learn in this class?",
+   "reply_s": 1.325,
+   "first_audio_s": 0.499,
+   "audio_s": 32.16,
+   "chunks": 34
+  }
+ ]
+}

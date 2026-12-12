@@ -1,0 +1,17 @@
+# Voice + face-motion service (tools/voice/setup_voice.sh installs these; torch comes from the CUDA 12.8 index first).
+# Tested together on RTX 5070 / RTX 5090, Python 3.12, Ubuntu 24.04 (WSL2).
+faster-qwen3-tts==0.5.4
+transformers==5.15.1        # 5.24 made Mimi.upsample read-only and breaks qwen-tts-hf
+fastapi==0.115.14
+uvicorn[standard]==0.55.0
+websockets==17.4
+pyyaml==6.0.4
+# LAM Audio2Expression
+addict==2.4.0
+omegaconf==2.4.0
+termcolor==3.3.0
+yapf==0.40.1
+librosa==1.0.1
+einops==0.8.2
+scipy==1.18.1
+soundfile==0.14.0

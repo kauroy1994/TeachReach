@@ -246,7 +246,8 @@ async def run_viewport(browser, args, paths, width, height):
 
 async def main(args):
     paths = sorted(p.relative_to(args.root).as_posix()
-                   for p in args.root.rglob("*.html") if ".git" not in p.parts)
+                   for p in args.root.rglob("*.html")
+                   if ".git" not in p.parts and p.relative_to(args.root).parts[0] != "twin")  # twin/: local-only tool pages
     if args.match:
         paths = [p for p in paths if args.match in p]
     if not paths:

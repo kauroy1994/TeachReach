@@ -1,0 +1,51 @@
+{
+ "url": "http://localhost:8080/courses/ml-foundations/module-01/office.html",
+ "settle": 20,
+ "pre": [
+  [
+   "eval",
+   "window.scrollTo(0,0)"
+  ]
+ ],
+ "steps": [
+  [
+   "wait",
+   0.4
+  ],
+  [
+   "move",
+   "text:[data-tr-tutor] a:Register a new question",
+   0.9
+  ],
+  [
+   "ring",
+   "text:[data-tr-tutor] a:Register a new question",
+   1.2
+  ],
+  [
+   "unring"
+  ],
+  [
+   "click",
+   "text:[data-tr-tutor] a:Register a new question",
+   0.3
+  ],
+  [
+   "wait",
+   2.0
+  ],
+  [
+   "ring",
+   "#page-question",
+   3.0,
+   "Send the question from the course"
+  ],
+  [
+   "unring"
+  ],
+  [
+   "wait",
+   0.5
+  ]
+ ]
+}

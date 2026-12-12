@@ -1,0 +1,8 @@
+{"url": "http://localhost:8080/courses/ml-foundations/module-02/lab.html", "settle": 6,
+ "pre": [["scroll", "[data-labpanel=normal] h2", 120, 1.0]],
+ "steps": [["wait", 1.0], ["move", "#thresholdSlider", 1.0], ["wait", 0.6],
+           ["ring", "#normalPlot", 2.0], ["unring"],
+           ["drag", "#thresholdSlider", 63, 1.8], ["wait", 1.2],
+           ["drag", "#thresholdSlider", 68, 2.2], ["wait", 1.2],
+           ["drag", "#thresholdSlider", 75, 2.6], ["wait", 0.6],
+           ["ring", "[data-labpanel=normal] .twocol > div", 2.6], ["unring"], ["wait", 0.5]]}

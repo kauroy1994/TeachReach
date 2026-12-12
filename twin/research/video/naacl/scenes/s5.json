@@ -1,0 +1,6 @@
+{"url": "http://localhost:8080/courses/neurosymbolic-ai/module-01/index.html", "settle": 6,
+ "pre": [["click", "#tab-practice", 0.1], ["wait", 0.8], ["scroll", "form[data-diagnostic] legend", 270, 0.8]],
+ "steps": [["wait", 0.8], ["move", "form[data-diagnostic] legend", 1.0], ["wait", 2.0],
+           ["click", "input[name=answer][value='1']", 1.0], ["wait", 1.6],
+           ["click", "text:form[data-diagnostic] button:Check my answer", 0.9], ["wait", 0.8],
+           ["ring", "[data-feedback='1']", 4.5, "Feedback points to the record"], ["unring"], ["wait", 2.5]]}

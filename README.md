@@ -4,6 +4,21 @@
 
 Student website: https://kauroy1994.github.io/TeachReach/
 
+## Run TeachReach with the 3D teacher twin on your computer
+
+The website above is the static live demo. The [`twin/`](twin/) folder adds the full **teacher twin** for anyone who
+runs TeachReach locally: a 3D head of the instructor in every office-hours page, a cloned voice with lip-synced face
+motion, and a local language model that answers new questions from the course passages.
+
+| What you want | How |
+|---|---|
+| Browse the site locally (any computer) | `python -m http.server 8080` in this folder, then open http://localhost:8080/ |
+| 3D head + local answers (browser voice) | [twin/README.md](twin/README.md), levels 1-2 |
+| Full twin with cloned voice (NVIDIA GPU, 12 GB+) | [Windows 11 guide](twin/docs/SETUP_WINDOWS.md) · [Ubuntu guide](twin/docs/SETUP_LINUX.md) |
+
+The 3D heads of Kaushik Roy and Yuqi Zhou are included with their permission for use with TeachReach only; no voice
+recordings are included ([twin/docs/LICENSES.md](twin/docs/LICENSES.md)).
+
 ## CS 696 · Graduate Research Mentoring
 
 The [Fall 2026 independent study](courses/research-mentoring/) has four stages and eight modules. Each module pairs an executable Python notebook with a workbench using synthetic research examples and a mentor review. Edit the course JSON under `courses/research-mentoring/content/`, then run `python3 scripts/build_mentoring.py` and `python3 scripts/site_navigation.py`.

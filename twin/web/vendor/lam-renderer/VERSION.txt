@@ -1,0 +1,4 @@
+gaussian-splat-renderer-for-lam 0.0.9-alpha.2 (npm), MIT, sha512-NCxRDmUyj5ltopvRT6LDWE8OUMJ9ZyZXH6CVgvkpedpmtlcGV2BL5JKE6y4MutnIsUomXM3j1xUkTuXZRilseA==
+PATCHED (4 Dec 2026) by tools/web/patch_lam_renderer.py: (1) neckBlendLow/neckBlendHigh uniforms so the head turns on the neck
+(upstream drives every splat with the head bone); (2) animationConfig listen size 0 -> 1, so animation.glb holds 13 clips
+(hello 2, idle 1, listen 1, speak 6, think 3; tools/motion/build_head_clips.py). Original kept as gaussian-splat-renderer-for-lam.module.orig.js.

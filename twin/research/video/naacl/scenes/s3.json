@@ -1,0 +1,7 @@
+{"url": "http://localhost:8080/courses/ml-foundations/module-01/faculty-recordings.html", "settle": 6,
+ "pre": [["eval", "window.scrollTo(0,0)"]],
+ "steps": [["wait", 0.5], ["scroll", "#faqChoose", 260, 1.0],
+           ["click", "#faqChoose", 0.9],
+           ["eval", "(() => { const s = document.getElementById('faqChoose'); const o = [...s.options].find(o => /predicted score of 55/.test(o.textContent)) || s.options[5]; s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true})); s.dispatchEvent(new Event('input', {bubbles: true})); return o.textContent; })()"],
+           ["wait", 0.8], ["ring", "#script", 2.4, "Script to read in your own voice"], ["unring"],
+           ["move", "#start", 0.7], ["ring", "#start", 1.6], ["unring"]]}

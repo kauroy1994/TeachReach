@@ -1,0 +1,5 @@
+html{zoom:.75}html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+body{background:radial-gradient(ellipse at 30% 20%,#2a3552 0%,#141a2b 70%);color:#fff;font-family:"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.eyebrow{font:700 26px/1 "Segoe UI",Arial;letter-spacing:.18em;color:#e8a0ae;text-transform:uppercase;margin-bottom:46px}
+.brand{position:absolute;left:70px;top:56px;font:700 30px/1 "Segoe UI",Arial;color:#fff;opacity:.85}
+.brand b{color:#e05a74}
