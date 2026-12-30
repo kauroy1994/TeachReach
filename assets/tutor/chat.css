@@ -78,3 +78,57 @@
   color:#fff!important;background:#841b32!important;border-color:#841b32!important;margin:1rem 0 .25rem;
 }
 .room-left .room-voice.tr-replaced + button.room-button:hover {background:#641427!important}
+
+/* Narrow Office Hours panels share the page width with the answer, not a second masthead. */
+@media (max-width:700px) {
+  html.tr-inner-resource body.room-embedded .room-shell {display:block!important;padding:0!important}
+  html.tr-inner-resource body.room-embedded .room-left,
+  html.tr-inner-resource body.nesy .resource-body:has([data-tr-tutor])>.portrait,
+  html.tr-inner-resource body.nesy .resource-body:has([data-tr-tutor])>.portrait+p {display:none!important}
+  html.tr-inner-resource body.nesy .resource-body:has([data-tr-tutor]) {padding:0 6px 1rem}
+  html.tr-inner-resource [data-tr-tutor] {margin-top:.35rem}
+  [data-tr-tutor] {padding:.8rem;line-height:1.5}
+  [data-tr-tutor] .tr-tutor-turn {padding:.65rem;scroll-margin:4px}
+  [data-tr-tutor] .tr-tutor-refs ol {padding-left:1.1rem}
+  [data-tr-tutor] textarea,body.room-page #faqSearch,body #faq-search {font-size:16px}
+  [data-tr-tutor] textarea {field-sizing:content;min-height:6rem;max-height:12rem}
+  [data-tr-tutor] .tr-tutor-actions :is(a,button),.tr-voice .tr-tutor-actions button,
+  [data-tr-tutor] .tr-voice .tr-tutor-actions button {min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .tr-voice {padding:.7rem;gap:.45rem;align-items:center;justify-content:center}
+  .tr-voice>div+div {flex:1 1 190px;text-align:center}
+  .tr-voice .tr-tutor-actions {justify-content:center;gap:7px}
+  .tr-voice [role=status]:empty {display:none}
+  .tr-voice [role=status] {font-variant-numeric:tabular-nums}
+  .tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {padding:7px 10px}
+  body.nesy details[data-faq] {padding:.75rem}
+  body.nesy details[data-faq]>summary {min-height:40px;line-height:1.45}
+  body.room-page .room-right .faq-grid {margin:8px}
+  body.room-page .room-right .faq-answer {padding:12px;overflow-wrap:anywhere}
+  body.room-page .room-right .answer-body {font-size:1rem;line-height:1.55}
+  body.room-page .room-right .faq-list {
+    display:block;max-height:min(38dvh,280px);overflow:auto;overscroll-behavior:auto;
+    border-block:1px solid #e3d7da
+  }
+  body.room-page .room-right .faq-list button {
+    display:block;min-width:0;width:100%;min-height:48px;padding:12px;
+    font:600 .94rem/1.38 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;text-align:left
+  }
+  body.room-page .room-right .faq-list button span {font-size:.71rem;margin-bottom:3px}
+  body.room-page .room-right .room-topics {flex-wrap:wrap;gap:5px;padding:10px}
+  body.room-page .room-right .room-topics button {font-size:.83rem;min-height:38px;padding:6px 9px}
+  body.room-page .faq-answer>h3 {scroll-margin-top:8px}
+  .tr-back-questions {color:#80182e;background:#fff;border:1px solid #d8bcc3;border-radius:8px;
+    min-height:44px;padding:8px 12px;font-weight:650}
+  .tr-voice {scroll-margin-block:8px}
+  .tr-tutor-challenge {max-width:100%;overflow:auto}
+}
+@media(min-width:701px){.tr-back-questions{display:none}}
+@media(max-width:350px) {
+  [data-tr-tutor] {padding:10px}
+  [data-tr-tutor] .tr-tutor-turn {padding:8px}
+  .tr-voice {padding:9px}
+  body.nesy .resource-body:has([data-tr-tutor]) {padding-inline:10px}
+  body.nesy .portrait {gap:10px}
+  body.nesy .portrait h1 {font-size:1.5rem}
+  .tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {font-size:.86rem;padding-inline:8px}
+}

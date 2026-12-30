@@ -301,6 +301,29 @@ function voicePanel(container, row, tickets, before = null) {
   }};
 }
 window.addEventListener("pagehide",()=>stopCurrent?.());
+// Module tabs hide their iframe without unloading it. Cancel pending speech as well.
+const narrow = matchMedia("(max-width:700px)");
+function revealAnswer(turn) {
+  if (window.frameElement && !window.frameElement.getClientRects().length) return;
+  turn.focus({preventScroll:true});
+  turn.scrollIntoView({block:narrow.matches?"start":"nearest",behavior:"instant"});
+}
+if (window.frameElement) {
+  const frame=window.frameElement;
+  const section=frame.closest("[data-section],.embed-page");
+  if (section) {
+    const stopIfHidden=()=>{
+      if (!frame.getClientRects().length || section.hidden) {
+        stopCurrent?.();
+        window.speechSynthesis?.cancel();
+      }
+    };
+    new MutationObserver(stopIfHidden).observe(section,{attributes:true,attributeFilter:["hidden","class","style"]});
+  }
+}
+document.getElementById("faq-search")?.addEventListener("input",()=>{
+  if (document.querySelector("details[data-faq][hidden] .tr-voice button:disabled:first-child")) stopCurrent?.();
+});
 
 function attachReadings(rows) {
   const byURL = new Map(rows.map(row=>[row.url,row]));
@@ -319,6 +342,7 @@ function attachReadings(rows) {
       for (const node of [controls,side,document.getElementById("voiceStatusAnswer"),document.getElementById("voiceStatus")])
         node.classList.toggle("tr-replaced",!!row);
       if (row) current=voicePanel(controls.parentElement,row,null,controls);
+      jump.hidden=!row;
     }
     const jump = element("button","Listen to selected answer","room-button room-button-outline");
     jump.type="button";
@@ -329,6 +353,23 @@ function attachReadings(rows) {
       current.stop.focus({preventScroll:true});
     };
     side.after(jump);
+    const list=document.getElementById("faqList");
+    const back=element("button","Back to questions","tr-back-questions");
+    back.type="button";
+    back.onclick=()=>{
+      const target=list.querySelector("button.active") || list.querySelector("button") || document.getElementById("faqSearch");
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center",behavior:"instant"});
+    };
+    title.before(back);
+    list.addEventListener("click",event=>{
+      if (!narrow.matches || !event.target.closest("button")) return;
+      requestAnimationFrame(()=>{
+        title.tabIndex=-1;
+        title.focus({preventScroll:true});
+        back.scrollIntoView({block:"start",behavior:"instant"});
+      });
+    });
     new MutationObserver(update).observe(title,{childList:true,subtree:true,characterData:true});
     update();
   }
@@ -472,7 +513,7 @@ function attach(host) {
     if (history.length > 2) history.shift();
     field.value = "";
     status.textContent = "Answer ready with references.";
-    turn.focus();
+    revealAnswer(turn);
   }
 
   function showPrepared(row, question = row.question) {
@@ -509,6 +550,7 @@ function attach(host) {
       field.setCustomValidity("");
       return;
     }
+    stopCurrent?.();
     pending = true;
     field.readOnly = true;
     submit.disabled = true;
@@ -538,7 +580,7 @@ function attach(host) {
       field.value = "";
       offerRelated(rows, question);
       status.textContent = "No supported answer found.";
-      turn.focus();
+      revealAnswer(turn);
     } catch (err) {
       const known = [unavailable, "Verification", "The verification service", "The tutor has reached"];
       status.textContent = known.some(prefix => err?.message?.startsWith(prefix)) ? err.message : unavailable;

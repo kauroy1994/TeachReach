@@ -23,3 +23,53 @@ body.tr-slide-page .deck{height:calc(100dvh - var(--tr-nav-height))!important}
   #tr-global-nav{font-size:12px;gap:2px;padding-inline:4px}
   #tr-global-nav a{min-width:0;flex-shrink:1;padding-inline:4px;white-space:normal}
 }
+
+/* Make room for the lesson on narrow screens, especially inside the module tabs. */
+@media (max-width:700px) {
+  :root {--tr-nav-height:44px}
+  html {scroll-padding-top:calc(var(--tr-nav-height) + 6px)}
+  #tr-global-nav {justify-content:space-between}
+  #tr-global-nav a {justify-content:center;text-align:center;line-height:1.2}
+  body .site-header.tr-module-header {position:static!important}
+  body .tr-module-header .tr-header-top {padding:9px 12px!important}
+  body .tr-module-header .tr-header-utils {gap:6px!important;align-items:center}
+  body .tr-module-header .tr-header-utils :is(a,button) {min-height:40px}
+  body .tr-module-header .tr-header-utils #menuToggle {padding:6px 10px!important}
+  body .tr-module-header .tr-header-utils #lowDataToggle {padding:5px 7px!important}
+  .tr-module-header #siteNav button,.tr-module-header #siteNav a,
+  .tr-curr-header #siteNav button,.tr-curr-header .tr-curr-links :is(a,button) {min-height:44px}
+  .tr-curr-header #siteNav.open {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .tr-curr-header #siteNav.open button {white-space:normal;min-width:0;padding:7px 5px;margin:0}
+  body.nesy .tr-curr-top {gap:8px;padding:10px 12px}
+  body.nesy .tr-curr-links {gap:6px}
+  body.nesy .tr-curr-links a {padding:6px;font-size:.8rem;line-height:1.25;text-align:center}
+  body.nesy .tr-curr-page:has([data-section]:not([hidden]) iframe.frame) {padding:0 0 1rem}
+  body.nesy [data-section] .tr-curr-panel:has(iframe.frame) {
+    border:0;border-radius:0;margin:0;padding:0;box-shadow:none
+  }
+  body.nesy [data-section] .tr-curr-panel:has(iframe.frame)>:not(iframe) {margin-inline:12px}
+  body.nesy [data-section] .embed-header {padding-top:12px;gap:0}
+  body.nesy [data-section] .embed-header h2 {margin:3px 0 5px}
+  body.nesy [data-section] .controls {gap:8px;margin-block:6px}
+  body.nesy [data-section] .controls :is(a,button) {min-height:42px;display:inline-flex;align-items:center}
+  body.nesy [data-section] .controls .tr-cta {padding:8px 10px;font-size:.87rem}
+  body.nesy [data-section] iframe.frame,body iframe#officeFrame {
+    display:block;width:100%!important;max-width:100%;height:calc(100dvh - 66px)!important;
+    min-height:0!important;border-inline:none;border-radius:0;scroll-margin-top:6px
+  }
+  body [data-section=office]>.panel {padding:0!important;border:0}
+  body :is(#page-office,[data-section=office]) .embed-header p {display:none}
+  body :is(#page-office,[data-section=office]) .embed-header {gap:8px;min-height:0}
+  body .tr-view-controls :is(button,a) {min-height:42px!important}
+  body .activity-nav a,.lesson-directory .destinations a {min-height:42px;display:inline-flex;align-items:center}
+  .directory-tools label,.directory-tools input,.directory-tools select {max-width:100%;min-width:0;font-size:16px}
+}
+@media (max-width:360px) {
+  body .tr-module-header .tr-header-utils {justify-content:space-between}
+  body .tr-module-header .tr-header-utils a {padding:5px!important}
+  body .tr-module-header .tr-header-utils #menuToggle {font-size:14px!important}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  body .site-header.tr-module-header,body .tr-curr-header {position:static!important}
+  body :is(#officeFrame,#frame-office) {height:calc(100dvh - 54px)!important;min-height:0!important}
+}
