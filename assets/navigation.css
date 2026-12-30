@@ -83,3 +83,12 @@ body .tr-lesson-portrait {
 @media(max-width:700px){
   body .tr-lesson-portrait {width:60px;height:60px;flex-basis:60px}
 }
+
+/* In WebKit opening a long menu can scroll the first row behind the site bar. */
+@media(max-width:860px) {
+  body .site-header.tr-module-header:has(#siteNav.open) {
+    position:sticky!important;top:var(--tr-nav-height)!important;z-index:65;
+    max-height:calc(100dvh - var(--tr-nav-height));overflow-y:auto;
+    background:white;overscroll-behavior:contain;
+  }
+}
