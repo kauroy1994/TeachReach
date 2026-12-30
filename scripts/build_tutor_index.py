@@ -341,6 +341,10 @@ def main():
             notebook(rows, module, folder)
             rows.append(module_overview(folder, module))
             shards[PUBLIC / (module + ".json")] = json_bytes(prepared(rows))
+            for row in rows:
+                variants = QUESTION_VARIANTS.get((module, row.get("question")))
+                if variants:
+                    row["variants"] = variants
             corpus.extend(rows)
     validate_links(corpus)
     if options.check:

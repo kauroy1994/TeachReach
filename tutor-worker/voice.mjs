@@ -50,14 +50,23 @@ async function publicKey(input) {
   return "lesson-s21-v1:" + Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("");
 }
 
+// The overview matcher only accepts fixed course phrases, never free-form text.
+function wantsOverview(question) {
+  const text = question.toLowerCase().replace(/’/g, "'").replace(/what's/g, "what is")
+    .trim().replace(/[?.!]+$/, "").replace(/^please | please$/g, "").replace(/\s+/g, " ");
+  return /^(?:what is (?:this|the current) (?:module|lesson) (?:about|on)|what (?:does|will) this (?:module|lesson) cover|what (?:topics|concepts) (?:are covered|will we cover) (?:in |by )?(?:this (?:module|lesson)|here)|what (?:will|should) (?:i|we) (?:learn|know)(?: (?:in|from|after|by the end of) this (?:module|lesson)| here)?|(?:summarize|summarise|explain) this (?:module|lesson)|(?:can you )?give me (?:a summary|an overview) of this (?:module|lesson)|what are (?:the |this module's )?learning (?:goals|objectives|outcomes)(?: (?:of|for) this (?:module|lesson))?)$/.test(text);
+}
+
 export async function redeemVoice(env, data, ip, respond, fetcher, catalog) {
   if (!enabled(env) || !ip) return respond({error:"Voice unavailable"},503);
   const ticket = typeof data?.ticket === "string" && Object.keys(data).length === 1 &&
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(data.ticket);
   const questionOnly = data?.section === "question";
+  const orientation = questionOnly && typeof data.question==="string" && data.question.length<=120 &&
+    wantsOverview(data.question) && catalog?.get(data.module)?.get("What is this module about?");
   const saved = typeof data?.module === "string" && typeof data.question === "string" &&
     Number.isInteger(data.part) && data.part >= 0 && Object.keys(data).length === (questionOnly ? 4 : 3) &&
-    catalog?.get(data.module)?.get(data.question);
+    (orientation || catalog?.get(data.module)?.get(data.question));
   if (!ticket && !saved) return respond({error:"Unknown answer"},400);
   let step="limit";
   try {

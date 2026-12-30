@@ -193,9 +193,9 @@ def build_module(m, d, transition, trace):
     quick='<nav class="tr-section-index" aria-label="Learning tools">'+''.join(link("#"+k,label) for k,label in shortcuts)+'</nav>'
     outline='<ol>'+''.join('<li>'+link(f'slides.html#{i}',s['title'])+'</li>' for i,s in enumerate(m['slides'],2))+'</ol>'
     prev=link(prev_url,prev_label)
-    portrait='<div class="portrait"><img src="../../ml-foundations/module-01/assets/professor_portrait.png" alt="Professor Kaushik Roy" width="74" height="86"><div><strong>Virtual office hours with Professor Roy</strong><p>'+link("#office","Browse this module’s FAQ →")+'</p></div></div>'
+    portrait='<div class="portrait"><div class="tr-lesson-portrait" role="img" aria-label="Prof. Roy’s AI avatar"></div><div><strong>Virtual office hours with Professor Roy</strong><p>'+link("#office","Browse this module’s FAQ →")+'</p></div></div>'
     panels={"overview":intro+quick+panel("Before you begin",f'<p>{txt(m["prereq"])}</p>{prev}')+panel("What you will work through",outline)+panel("Office hours",portrait)+panel("From this module to the next" if n<16 else "After the capstone",f'<p>{txt(m["bridge"])}</p>{cta(next_url,next_label,"outline")}')}
-    descriptions={"slides":"Use the arrows to advance. Each concept has a check with a worked answer.","lab":"Choose a case, predict the result, then inspect what changes in the stage experiment.","notebook":"Read each example, predict its output and run it in the Python notebook.","office":"Choose a question to read the explanation or listen to it."}
+    descriptions={"slides":"Use the arrows to advance. Each concept has a check with a worked answer.","lab":"Choose a case, predict the result, then inspect what changes in the stage experiment.","notebook":"Read each example, predict its output and run it in the Python notebook.","office":"Ask a question or choose an example. Play the question and answer to follow the highlighted text."}
     ipynb="CS691_Module_"+mid+".ipynb"
     for key,title in RESOURCES.items():
         extra=""
@@ -203,7 +203,8 @@ def build_module(m, d, transition, trace):
         if key=="slides": extra=link("slides.html#7","End-of-module questions")+" · "+link("slides.html#8","Closing slide")
         if key=="notebook" and n in (7,8,10,12): extra+=stage_extra(stage,"../")
         if key=="office": extra=cta("#question","Ask a new question","outline")
-        panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(f"CS 691 · Module {mid}")}<h2>{title}</h2><p>{descriptions[key]}</p></div><div class="controls"><button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a></div></div><div class="controls">{extra}</div><iframe class="frame" id="frame-{key}" data-src="{key}.html?embed=1" title="Module {mid} {title}" allowfullscreen></iframe></div>'
+        version = "&amp;v=qa2" if key == "office" else ""
+        panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(f"CS 691 · Module {mid}")}<h2>{title}</h2><p>{descriptions[key]}</p></div><div class="controls"><button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a></div></div><div class="controls">{extra}</div><iframe class="frame" id="frame-{key}" data-src="{key}.html?embed=1{version}" title="Module {mid} {title}" allowfullscreen></iframe></div>'
     practice=panel("Check your understanding",assessment(d))+panel("End-of-module exercises",'<p>Try each question before opening the hint or worked answer. The in-class variant asks you to apply the same skills to a new case. '+link("../syllabus.html#grading","Assessment details →")+'</p>'+exercises(m["exercises"]))
     panels["practice"]=practice
     form=FORM+"?"+urlencode({"usp":"pp_url",FORM_MODULE:f"CS 691 · Module {mid}"})
@@ -241,7 +242,7 @@ def build_module(m, d, transition, trace):
     book=f'<main id="main" class="resource-body"><h1>Worked notebook</h1><p>{txt(m["goal"])}</p><div class="controls">{cta(colab(path+ipynb),"Run in Colab ↗")}{cta(ipynb,"Download notebook","outline")}</div>{cells}{change}{panel("Try it yourself",exercises(m["exercises"]))}</main>'
     yield path+"notebook.html",resource("notebook",book)
     faqs=''.join(f'<details data-faq id="faq-{i}"><summary>{txt(v["q"])}</summary><p>{txt(v["a"])}</p><div class="controls"><button type="button" class="tr-cta outline" data-listen>Listen</button><button type="button" class="tr-cta outline" data-stop>Stop</button>{link(f"#faq-{i}","Link to this answer")}</div></details>' for i,v in enumerate(m["faq"],1))
-    office=f'<main id="main" class="resource-body"><div class="portrait"><img src="../../ml-foundations/module-01/assets/professor_portrait.png" alt="Professor Kaushik Roy"><div>{eyebrow(f"CS 691 · Module {mid}")}<h1>Virtual office hours</h1></div></div><p>Choose a question about {txt(m["title"].rstrip("."))}.</p><label for="faq-search">Search this FAQ </label><input type="search" id="faq-search">{faqs}<p id="no-faq" hidden>No matching question. Try a shorter phrase or ask below.</p>{cta("index.html#question","Ask a new question →","outline")}</main>'
+    office=f'<main id="main" class="resource-body"><div class="portrait"><div class="tr-portrait" role="img" aria-label="Prof. Roy’s AI avatar"></div><div>{eyebrow(f"CS 691 · Module {mid}")}<h1>Virtual office hours</h1></div></div><p>Choose a question about {txt(m["title"].rstrip("."))}.</p><label for="faq-search">Search this FAQ </label><input type="search" id="faq-search">{faqs}<p id="no-faq" hidden>No matching question. Try a shorter phrase or ask below.</p>{cta("index.html#question","Ask a new question →","outline")}</main>'
     yield path+"office.html",resource("office",office)
 
 

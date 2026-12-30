@@ -99,12 +99,13 @@ def render(m,meta,stages):
         f'<a href="#{key}"><span aria-hidden="true">{TOOL_ICONS[key]}</span>{txt(label)}</a>'
         for key, label in TABS[1:6]) + '</nav>'
     intro=hero(f"{prefix} · Stage {stage}",title,m["opening"],cta("#slides","Begin classroom slides →","inverse")+cta("#lab","Open the lab","ghost"),art)
-    portrait='<div class="portrait"><img src="../module-01/assets/professor_portrait.png" alt="Professor Kaushik Roy"><div><strong>Virtual office hours with Professor Roy</strong><p>'+link("#office","Browse this module’s FAQ →")+'</p></div></div>'
+    portrait='<div class="portrait"><div class="tr-lesson-portrait" role="img" aria-label="Prof. Roy’s AI avatar"></div><div><strong>Virtual office hours with Professor Roy</strong><p>'+link("#office","Browse this module’s FAQ →")+'</p></div></div>'
     panels={"overview":intro+shortcuts+panel("Where this lesson begins",f'<p>{txt(m["recall"])}</p>'+link(prev,f"Revisit Module {n-1:02}"))+panel("Learning outcomes",f'<p data-catalog-field="summary">{txt(meta["summary"])}</p>'+ul(meta["outcomes"]))+panel("Lesson outline",outline)+panel("Office hours",portrait)+panel("After this module",f'<p>{txt(m["bridge"])}</p>'+cta(nxt,next_label,"outline"))}
     for key,label in RESOURCES.items():
         toolbar=f'<button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a>'
         shortcuts={"slides":link(f"slides.html#{total-1}","End-of-module questions")+" · "+link(f"slides.html#{total}","Closing slide"),"lab":" · ".join(link(f"lab.html#experiment-{i}",v) for i,v in enumerate(meta["labs"],1)),"office":link("#question","Ask a question"),"notebook":cta(colab,"Run in Colab ↗","outline")+cta(book,"Download notebook","outline")}
-        panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(prefix)}<h2>{label}</h2></div><div class="controls">{toolbar}</div></div><div class="controls">{shortcuts[key]}</div><iframe id="frame-{key}" class="frame" title="{prefix} {label}" data-src="{key}.html?embed=1" allowfullscreen></iframe></div>'
+        version = "&amp;v=qa2" if key == "office" else ""
+        panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(prefix)}<h2>{label}</h2></div><div class="controls">{toolbar}</div></div><div class="controls">{shortcuts[key]}</div><iframe id="frame-{key}" class="frame" title="{prefix} {label}" data-src="{key}.html?embed=1{version}" allowfullscreen></iframe></div>'
     panels["practice"]=panel("Practice before the in-class assessment",'<p>Try each question, then use the hint or reveal the worked answer. The instructor grades a new in-class variant at the end of this module.</p>'+ul(meta["assessment"])+link("../syllabus.html#grading","Assessment information"))
     if "diagnostic" in m:
         from build_neurosymbolic import assessment
@@ -145,7 +146,7 @@ def render(m,meta,stages):
                   +check(example["q"],example["a"])+link(f"slides.html#{lesson_index+1}","Open the lesson")+'</details>')
         items.append(f'<details data-faq id="faq-{i}"><summary>{txt(item["q"])}</summary><p>{txt(item["a"])}</p><div class="controls"><button type="button" class="tr-cta outline" data-listen>Listen</button><button type="button" class="tr-cta outline" data-stop>Stop</button>{link(f"#faq-{i}","Link to this answer")}</div>{practice}</details>')
     faq="".join(items)
-    yield "office.html",resource("office",wrap('<div class="portrait"><img src="../module-01/assets/professor_portrait.png" alt="Professor Kaushik Roy"><div>'+eyebrow(prefix)+'<h1>Virtual office hours</h1></div></div><label for="faq-search">Search this FAQ </label><input id="faq-search" type="search">'+faq+'<p id="no-faq" hidden>No matching question. Try another phrase or ask below.</p>'+cta("index.html#question","Ask a question","outline")))
+    yield "office.html",resource("office",wrap('<div class="portrait"><div class="tr-portrait" role="img" aria-label="Prof. Roy’s AI avatar"></div><div>'+eyebrow(prefix)+'<h1>Virtual office hours</h1></div></div><label for="faq-search">Search this FAQ </label><input id="faq-search" type="search">'+faq+'<p id="no-faq" hidden>No matching question. Try another phrase or ask below.</p>'+cta("index.html#question","Ask a question","outline")))
 
 
 def build(check_only=False,execute=False):

@@ -115,8 +115,10 @@ export function createTutor(sources, postings, fetcher = fetch) {
       examples.get(row.module).push(row);
     }
     const bank = catalog.get(row.module);
-    if (bank.has(row.question) && bank.get(row.question) !== row.answer) bank.set(row.question,null);
-    else bank.set(row.question,row.answer);
+    for (const key of [row.question,...(row.variants || [])]) {
+      if (bank.has(key) && bank.get(key) !== row.answer) bank.set(key,null);
+      else bank.set(key,row.answer);
+    }
   }
   const overviews = new Map(sources.filter(source => source.kind === "overview")
     .map(source => [source.module, source]));

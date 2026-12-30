@@ -173,7 +173,7 @@ function voicePanel(container, row, tickets, before = null, questionTickets) {
   let deviceStop, source, analyser, raf, active = 0;
   const sections=[];
   if (hasQuestion) sections.push({name:"Question",tickets:questionTickets,
-    count:questionTickets?.length||1,reading:reader(container,row.question,questionNode)});
+    count:questionTickets?.length||1,reading:reader(container,questionNode.textContent,questionNode)});
   sections.push({name:"Answer",tickets,count:tickets?.length||1,reading:reader(container,row.answer)});
   const audio = new Map();
 
@@ -218,7 +218,10 @@ function voicePanel(container, row, tickets, before = null, questionTickets) {
     const section=sections[index], key=index+":"+part;
     if (!audio.has(key)) {
       const request = tickets ? {ticket:section.tickets[part]} : {module:row.module,question:row.question,part};
-      if (!tickets && section.name==="Question") request.section="question";
+      if (!tickets && section.name==="Question") {
+        request.section="question";
+        request.question=row.spokenQuestion || row.question;
+      }
       const pending = fetch(worker + "/voice", {method:"POST",body:JSON.stringify(request),
         headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(60000)})
         .then(async res => {
@@ -248,7 +251,7 @@ function voicePanel(container, row, tickets, before = null, questionTickets) {
         fallback.onclick=()=>{
           stopCurrent?.();
           window.speechSynthesis.cancel();
-          const prefix=hasQuestion ? row.question+"\n" : "";
+          const prefix=hasQuestion ? questionNode.textContent+"\n" : "";
           const speech=new SpeechSynthesisUtterance(prefix+row.answer);
           const boundary=at=>{
             if(stopCurrent!==cancel) return;
@@ -575,7 +578,9 @@ function attach(host) {
   }
 
   function showPrepared(row, question = row.question) {
-    record(exactKey(question)===exactKey(row.question)?question:row.question, [{text:row.answer, references:[{title:row.title, url:row.url, quote:row.quote || row.answer}]}],row);
+    const variant=row.variants?.find(s=>exactKey(s).toLowerCase()===exactKey(question).toLowerCase());
+    const spokenQuestion=variant || (row.kind==="overview" ? question : row.question);
+    record(question, [{text:row.answer, references:[{title:row.title, url:row.url, quote:row.quote || row.answer}]}],{...row,spokenQuestion});
   }
 
   function offerRelated(rows, question) {

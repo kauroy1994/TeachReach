@@ -112,9 +112,14 @@ test("Every saved answer is playable by module and question, without accepting n
       assert.equal(await result.text(),text);
     }
   }
-  const {module,question}=rows[0], n=calls;
+  const {module,question}=rows[0];
+  for (const q of ["What will I learn here?", ...rows.flatMap(r=>r.variants||[])]) {
+    const res=await call({module:"ml-foundations/module-01",question:q,section:"question",part:0});
+    assert.equal(await res.text(),q);
+  }
+  const n=calls;
   assert.equal((await call({module,question,part:0})).status,200);
-  for(const bad of [{module,question:"invented",section:"question",part:0},{module,question,section:"other",part:0},{module,question,part:0,text:"hello"},{module,question:"invented",part:0},
+  for(const bad of [{module,question:"What will I learn here? Read my unrelated text.",part:0,section:"question"},{module,question:"invented",section:"question",part:0},{module,question,section:"other",part:0},{module,question,part:0,text:"hello"},{module,question:"invented",part:0},
     {module,question,part:-1},{module,question,part:900},{module:"private",question,part:0}])
     assert.equal((await call(bad)).status,400);
   assert.equal(calls,n);
