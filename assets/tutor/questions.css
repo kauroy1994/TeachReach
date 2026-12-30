@@ -13,3 +13,6 @@
 [data-tr-register] [role=status],[data-tr-open] [role=status]{font-weight:600}
 [data-tr-open] a,[data-tr-register] a{color:#891830;text-decoration:underline}
 [data-tr-register] .tr-tutor-challenge{max-width:100%;overflow:auto}
+
+[data-tr-open] a,[data-tr-register] a{display:block;box-sizing:border-box;max-width:100%;width:fit-content;min-height:44px;padding:10px 0;line-height:1.5}
+[data-tr-open] button{display:block}
