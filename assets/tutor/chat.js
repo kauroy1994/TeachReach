@@ -155,14 +155,9 @@ async function liveAnswer(module, question, history, challenge, status) {
   const response = await fetch(worker + "/ask", {
     method: "POST", headers: {"Content-Type":"application/json"}, signal: AbortSignal.timeout(55000),
     body: JSON.stringify({module, question, history, token})
-  }).catch(() => { throw new Error(unavailable + " (Reference network)"); });
+  });
   if (response.status === 429) throw new Error("The tutor has reached its question limit. Try again later or register your question.");
-  if (!response.ok) {
-    const code = (await response.json().catch(() => null))?.code;
-    const ref = typeof code === "string" && /^(?:[AE]-(?:[a-z]+|http\d{3})|worker)$/.test(code)
-      ? code : String(response.status);
-    throw new Error(unavailable + " (Reference " + ref + ")");
-  }
+  if (!response.ok) throw new Error(unavailable);
   const result = await response.json();
   if (result.status === "uncovered") return result;
   const validClaim = claim => typeof claim?.text === "string" && claim.text.trim() &&
