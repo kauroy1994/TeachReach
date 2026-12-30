@@ -39,7 +39,7 @@ Open [CS 483/583, Module 1 office hours](https://kauroy1994.github.io/TeachReach
 
 ## What gets sent and how usage is limited
 
-Prepared answers run in the browser. For live answers, Cloudflare verifies a Turnstile token and OpenAI receives the question, up to two recently answered questions from this chat, and excerpts from published TeachReach material. The tutor checks the answer against the cited passages before displaying it. The instructor registration form or email draft is a separate action initiated by the student.
+Prepared answers run in the browser. For live answers, Cloudflare verifies a Turnstile token and OpenAI receives the question, up to two recently answered questions from this chat, and excerpts from published TeachReach material. The tutor checks the answer against the cited passages before displaying it. Students choose **Send to instructor** separately to register a question.
 
 The initial limit is 100 live questions across the site per UTC day. Each admitted question can use up to two OpenAI requests, one for the answer and one to check the evidence. OpenAI bills your API project for usage. A short-term limit of 30 submissions per minute per IP also applies. Prepared answers consume no OpenAI requests. To change the site-wide daily limit, add a Worker **Text** variable named `DAILY_QUESTIONS` with an integer from 1 through 10000.
 
@@ -52,3 +52,16 @@ All three courses share the Office Hours player. Selecting Play answer requests 
 For saved answers the Worker looks up the exact module and question in the public course index. The browser cannot supply narration text. The Worker reuses public MP3 segments for 30 days, keyed by the speech model, voice revision and text digest. Increment the cache prefix in voice.mjs when changing the model or voice. Generated live answers use single-use tickets valid for ten minutes. Live audio is never put in the shared cache. Reading text does not incur a speech charge. Replaying an answer reuses the audio in the open player.
 
 After building the course index, run `node --test tutor-worker/*.test.mjs` with Node 24. Check a saved example and a newly worded question in each course. Confirm that Stop silences the player, Replay starts at the beginning and the portrait returns to rest. The reduced motion setting leaves the portrait still.
+
+
+## Instructor inbox
+
+Open the [private dashboard](https://teachreach-office-hours.kauroy1994.workers.dev/instructor) and enter the instructor email address. Use the emailed code in that same browser within ten minutes. The session lasts twelve hours or until sign-out. The default view includes questions needing review and approved open questions. Select **All questions** to see previously published and archived material.
+
+- The student form accepts up to 500 characters. Identical submissions within ten minutes in a module share one entry. Cloudflare checks each submission and limits bursts. Sign-in codes are limited to one per minute and 15 per rolling day. If the mail quota is exhausted, new registrations remain visible on the dashboard while notifications wait for delivery.
+- A registration creates a private record and an alert. The module displays a pending count. Check the wording and remove identifying details. **Approve for Open Questions** makes only the edited question visible. **Save draft** keeps both fields private while in review.
+- **Publish answer** moves the edited question and its answer into Office Hours. Students can play both with the avatar. **Archive privately** withdraws the entry from the public feed and keeps the record available to the instructor. Older copies already viewed or downloaded may remain on a device.
+- The separate inbox instance of TutorBudget stores the original question, edited text, answer, state and notification history. The private Google Apps Script checks the delivery queue every minute, emails the instructor and acknowledges successful delivery. Pending items remain queued if mail is unavailable. Check the script execution history if alerts remain queued. Keep the script project and its token private. Only a SHA-256 verifier belongs in the Worker.
+- The previous Google Forms still notify their owner separately. Responses submitted directly there remain in Google Forms. The live module forms use the Worker.
+
+Run `node --test tutor-worker/board.test.mjs` with Node 24 to check privacy boundaries and the review workflow against an in-memory SQLite database.

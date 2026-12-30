@@ -64,6 +64,7 @@ export async function inbox(sql,req) {
   const fail=status=>Response.json({error:"Request denied"},{status});
   exec("CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY,module TEXT,original TEXT,question TEXT,answer TEXT,status TEXT,created INTEGER,revision INTEGER,notified INTEGER)");
   exec("CREATE INDEX IF NOT EXISTS byModule ON questions(module, status)");
+  exec("CREATE INDEX IF NOT EXISTS byCreated ON questions(created)");
   exec("CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY,proof TEXT,created INTEGER,tries INTEGER,consumed INTEGER)");
   exec("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY,expires INTEGER)");
   exec("CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY,subject TEXT,body TEXT,expiry INTEGER,priority INTEGER)");
@@ -82,7 +83,6 @@ export async function inbox(sql,req) {
     const q=clean(d.question);
     if(q.length<5 || q.length>500) return fail(400);
     if(exec("SELECT id FROM questions WHERE module=? AND original=? AND created>?",d.module,q,now-10*minute).length) return ok({accepted:true});
-    if(exec("SELECT count(*) AS n FROM questions WHERE created>?",now-1440*minute)[0].n>=80) return fail(429);
     const id=crypto.randomUUID();
     exec("INSERT INTO questions VALUES(?,?,?,?,?,'review',?,1,0)",id,d.module,q,q,"",now);
     const [course,mod]=d.module.split("/");
@@ -100,7 +100,7 @@ export async function inbox(sql,req) {
       exec("UPDATE questions SET notified=1 WHERE id=?",d.ack);
       return ok();
     }
-    return ok({messages:exec("SELECT id,subject,body FROM mail ORDER BY priority DESC,rowid LIMIT 12")});
+    return ok({messages:exec("SELECT id,subject,body,priority FROM mail ORDER BY priority DESC,rowid LIMIT 12")});
   }
   if(op==="code"){
     const secret=token(), id=await digest(secret);

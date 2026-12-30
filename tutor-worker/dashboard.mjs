@@ -15,7 +15,7 @@ h1{font:700 clamp(27px,5vw,39px) Georgia,serif;margin:8px 0}p{margin:10px 0}butt
 <section id="panel" hidden>
 <p>Review student questions here. Remove personal details before sharing. Only the approved wording and published answer will be visible to students.</p>
 <div class="row" id="scope"><select id="course" aria-label="Course"><option value="">All courses</option><option value="ml-foundations">CS 483/583</option><option value="neurosymbolic-ai">CS 691</option><option value="research-mentoring">CS 696</option></select>
-<select id="filter" aria-label="Status"><option value="">All questions</option><option value="review">Needs review</option><option value="open">Open</option><option value="published">Published</option><option value="archived">Archived</option></select><button id="refresh">Refresh</button></div>
+<select id="filter" aria-label="Status"><option value="active">Awaiting answers</option><option value="">All questions</option><option value="review">Needs review</option><option value="open">Open</option><option value="published">Published</option><option value="archived">Archived</option></select><button id="refresh">Refresh</button></div>
 <strong id="stats"></strong><div id="list"></div></section></main>
 <script>
 const el=id=>document.getElementById(id),msg=t=>el('msg').textContent=t;
@@ -26,10 +26,10 @@ async function call(path,data={}){
  if(!res.ok) throw Error(res.status);
  return res.json();
 }
-function signIn(){items=[];el('list').replaceChildren();el('panel').hidden=el('exit').hidden=true;el('login').hidden=false;el('second').hidden=el('again').hidden=true;el('otp').required=false;el('email').readOnly=false;el('login').reset();el('go').textContent='Send code'}
+function signIn(){items=[];el('stats').textContent='';drafts.clear();dirty=false;el('filter').value='active';el('course').value='';el('list').replaceChildren();el('panel').hidden=el('exit').hidden=true;el('login').hidden=false;el('second').hidden=el('again').hidden=true;el('otp').required=false;el('email').readOnly=false;el('login').reset();el('go').textContent='Send code'}
 async function act(fn){
  if(busy)return;busy=true;msg('Working…');
- try{await fn()}catch(e){msg(e.message==='429'?'Please wait a minute before trying again.':e.message==='409'?'This question changed. Copy your edits, then refresh.':e.message==='401'?'Code or session expired. Sign in again.':e.message==='403'?'Check the instructor email address and try again.':'Could not complete the request. Please try again.')}
+ try{await fn() }catch(e){if(e.message==='401'&&el('login').hidden)signIn();msg(e.message==='429'?'Please wait a minute before trying again.':e.message==='409'?'This question changed. Copy your edits, then refresh.':e.message==='401'?'Code or session expired. Sign in again.':e.message==='403'?'Check the instructor email address and try again.':'Could not complete the request. Please try again.')}
  finally{busy=false}
 }
 el('again').onclick=()=>{signIn();msg('')};
@@ -41,9 +41,10 @@ el('login').onsubmit=e=>{e.preventDefault();act(async()=>{
 el('exit').onclick=()=>act(async()=>{await call('logout');drafts.clear();dirty=false;signIn();msg('Signed out.')});
 const friendly={review:'Needs review',open:'Open',published:'Published',archived:'Archived'};
 function draw(){
- const rows=items.filter(x=>x.module.startsWith(el('course').value)&&(!el('filter').value||x.status===el('filter').value));
+ const rows=items.filter(x=>x.module.startsWith(el('course').value)&&(el('filter').value==='active'?['review','open'].includes(x.status):(!el('filter').value||x.status===el('filter').value)));
  el('stats').textContent=rows.length+' matching · '+items.filter(x=>x.status==='review').length+' awaiting review across all courses';
  const list=el('list');list.replaceChildren();
+ if(!rows.length)list.append(node('p',el('filter').value==='active'?'No questions are waiting for an answer.':'No questions match these filters.'));
  for(const x of rows){
   const card=node('article',''),[c,m]=x.module.split('/'),title=Array.from(el('course').options).find(o=>o.value===c).text;
   card.append(node('small',title+' · Module '+m.slice(-2)+' · '+friendly[x.status]),node('p',new Date(x.created).toLocaleString()+' · '+(x.notified?'Alert sent':'Alert queued')));
@@ -76,4 +77,14 @@ el('refresh').onclick=()=>act(refresh);
 for(const id of ['course','filter'])el(id).onchange=draw;
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
 refresh().catch(()=>signIn());
+setInterval(async()=>{
+ if(document.hidden||busy||dirty||!el('login').hidden||document.activeElement?.closest('article'))return;
+ const last=items;
+ try{
+  const state=await call('list');
+  if(!busy&&!dirty&&last===items&&JSON.stringify(state.items)!==JSON.stringify(items)){
+   items=state.items;draw();msg('Inbox updated.');
+  }
+ }catch(e){if(e.message==='401'&&!busy&&!dirty)signIn()}
+},60000);
 </script></html>`;
