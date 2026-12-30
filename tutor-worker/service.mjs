@@ -1,3 +1,4 @@
+import { offerVoice, redeemVoice } from "./voice.mjs";
 import { retrieve } from "./retrieval.mjs";
 
 const SITE = "https://kauroy1994.github.io";
@@ -107,9 +108,9 @@ export function createTutor(sources, postings, fetcher = fetch) {
     const ready = Boolean(env.OPENAI_API_KEY && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.BUDGET && env.BURST);
     if (path === "/" && request.method === "GET") return respond({service: "TeachReach office hours", configured: ready, model: MODEL});
     if (origin !== SITE) return respond({error: "Forbidden"}, 403);
-    if (path !== "/config" && path !== "/ask") return respond({error: "Unknown endpoint"}, 404);
+    if (path !== "/config" && path !== "/ask" && path !== "/voice") return respond({error: "Unknown endpoint"}, 404);
     if (request.method === "OPTIONS") return respond(null, 204);
-    if ((path === "/config" && request.method !== "GET") || (path === "/ask" && request.method !== "POST")) return respond({error: "Invalid method"}, 405);
+    if ((path === "/config" && request.method !== "GET") || (path !== "/config" && request.method !== "POST")) return respond({error: "Invalid method"}, 405);
     if (!ready) return respond(unavailable, 503);
     if (path === "/config") return respond({siteKey: env.TURNSTILE_SITE_KEY});
     if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json") return respond({error:"Expected JSON"}, 415);
@@ -117,6 +118,7 @@ export function createTutor(sources, postings, fetcher = fetch) {
     let input;
     try { input = await readInput(request); }
     catch { return respond({error: "Invalid question"}, 400); }
+    if (path === "/voice") return redeemVoice(env,input,request.headers.get("CF-Connecting-IP"),respond,fetcher);
     if (!validInput(input)) return respond({error: "Invalid question"}, 400);
     const {module, question, history, token} = input;
     try {
@@ -155,12 +157,17 @@ export function createTutor(sources, postings, fetcher = fetch) {
       }))}));
       const checked = await generate(fetcher, env.OPENAI_API_KEY, audit, {module, question, history, claims: evidence, publishedAnswers: published}, "evidence_check", verdictSchema, 65);
       const direct = published.find(p => p.id === checked?.directAnswerId);
+      const answered = async approved => {
+        const voice = new URL(request.url).searchParams.get("avatar") === "1"
+          ? await offerVoice(env,module,approved) : {};
+        return respond({status:"answered",claims:approved,...voice});
+      };
       if (direct) {
         const source = selected[Number(direct.id.slice(1)) - 1];
-        return respond({status: "answered", claims: [{text: direct.answer,
-          references: [{title: source.title, url: source.url, quote: direct.answer}]}]});
+        return answered([{text: direct.answer,
+          references: [{title: source.title, url: source.url, quote: direct.answer}]}]);
       }
-      return respond(claims.length && checked?.supported === true ? {status: "answered", claims} : uncovered);
+      return claims.length && checked?.supported === true ? answered(claims) : respond(uncovered);
     } catch { return respond(unavailable, 503); }
   };
 }

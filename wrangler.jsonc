@@ -8,6 +8,7 @@
   "build": {
     "command": "python3 scripts/build_tutor_index.py && python3 tutor-worker/build_search.py"
   },
+  "kv_namespaces": [{"binding":"ROY_VOICE","id":"62e810d3da984b958672c87a277ecaeb"}],
   "durable_objects": {
     "bindings": [{ "name": "BUDGET", "class_name": "TutorBudget" }]
   },
