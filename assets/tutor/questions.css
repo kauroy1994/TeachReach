@@ -1,0 +1,15 @@
+[data-tr-register],[data-tr-open],.tr-published{color:#233747;line-height:1.55;overflow-wrap:anywhere;min-width:0;max-width:100%;font:16px/1.55 system-ui,sans-serif}
+[data-tr-register] label{display:block;font-weight:700;margin:.8rem 0 .5rem}
+[data-tr-register] textarea{display:block;box-sizing:border-box;padding:12px;background:#fff;color:#203346;width:100%;max-width:100%;font:inherit;border:1px solid #8799a6;border-radius:10px;resize:vertical}
+[data-tr-register] form p{font-size:.94rem;max-width:72ch}
+[data-tr-register] button,[data-tr-open] button,.tr-inbox-actions button{border-radius:8px;background:#921832;color:white;border:1px solid #921832;cursor:pointer;min-height:44px;font:650 15px/1.4 system-ui;padding:9px 14px;max-width:100%;margin:.4rem 0}
+[data-tr-register] button:disabled{opacity:.55}
+.tr-inbox-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:.65rem}
+.tr-inbox-actions button,[data-tr-open] button{color:#83152d;background:white;border-color:#b8a5aa}
+.tr-published details,.tr-waiting{display:block;background:#fff;border:1px solid #ddd6d4;border-radius:12px;margin:12px 0;padding:14px}
+.tr-published summary{cursor:pointer;font-weight:700}
+.tr-published details p{white-space:pre-wrap}
+.tr-published[hidden]{display:none!important}
+[data-tr-register] [role=status],[data-tr-open] [role=status]{font-weight:600}
+[data-tr-open] a,[data-tr-register] a{color:#891830;text-decoration:underline}
+[data-tr-register] .tr-tutor-challenge{max-width:100%;overflow:auto}

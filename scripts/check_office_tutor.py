@@ -38,12 +38,13 @@ def check_entry_points():
             index = Page(path.parent / "index.html").root
             if course == "research-mentoring":
                 assert host.get("data-register") == "#register", path
-                assert index.find(".//*[@id='register']//a[@href]") is not None, path
+                assert index.find(".//*[@id='register']//*[@data-tr-register]") is not None, path
                 assert index.find(".//a[@href='#office']") is not None, path
             else:
                 assert host.get("data-register") == "index.html#question", path
                 assert any("office.html" in str(el.attrib) for el in index.iter("iframe")), path
-                assert any("forms" in str(el.attrib) for el in index.iter("iframe")), path
+            assert index.find(".//*[@data-tr-register]").get("data-module")==module, path
+            assert index.find(".//*[@data-tr-open]") is not None, path
     print("Verified tutor and registration entry points in all 40 modules.", flush=True)
 
 
@@ -90,6 +91,11 @@ def set_routes(context, site, reference):
                    "Access-Control-Allow-Headers": "Content-Type"}
         if req.method == "OPTIONS":
             return route.fulfill(status=204, headers=headers)
+        if urlsplit(req.url).path == "/questions":
+            return route.fulfill(headers=headers, json={"items": [], "pending": 0})
+        if urlsplit(req.url).path == "/register":
+            assert req.post_data_json["module"] == "research-mentoring/module-08"
+            return route.fulfill(headers=headers, json={"accepted": True})
         if urlsplit(req.url).path == "/config":
             return route.fulfill(headers=headers, json={"siteKey": "test-site-key"})
         assert urlsplit(req.url).path == "/ask" and req.method == "POST", req.url
@@ -221,7 +227,10 @@ def check_browser(browser, site, width):
         expect_citation(mentor, site, exact, exact["answer"])
         assert len(requests) == before, "A prepared cross-course answer consumed provider quota"
         mentor.get_by_role("link", name="Register a new question", exact=True).click()
-        expect(page.locator('#register a[href^="mailto:"]')).to_be_visible()
+        registration=page.locator("#register")
+        registration.get_by_role("textbox").fill("How do I document this example?")
+        registration.get_by_role("button",name="Send to instructor").click()
+        expect(registration).to_contain_text("Question received")
         assert not errors, errors
         print(f"Passed exact answer, references, follow-up, uncovered question and 503 at {width}px.", flush=True)
     finally:

@@ -9,7 +9,7 @@ def tutor_markup(module, register):
 
 def add_tutor_assets(html):
     return html.replace("</head>", '<link rel="stylesheet" href="../../../assets/tutor/chat.css?v=qa1">'
-                        '<script type="module" src="../../../assets/tutor/chat.js?v=qa4"></script></head>', 1)
+                        '<link rel="stylesheet" href="../../../assets/tutor/questions.css?v=1"><script type="module" src="../../../assets/tutor/chat.js?v=inbox1"></script></head>', 1)
 
 
 def add_office_tutor(page, html):

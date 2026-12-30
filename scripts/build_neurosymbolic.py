@@ -3,13 +3,10 @@ import argparse
 import json
 from html import escape
 from pathlib import Path
-from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 COURSE = ROOT / "courses/neurosymbolic-ai"
 TEACHING = "https://kauroy1994.github.io/home/teaching/"
-FORM = "https://docs.google.com/forms/d/e/1FAIpQLSe2GDpjTDzHb-GmQf8ll40fiDXSltLkmJhV0UKT2tPqFBBRuA/viewform"
-FORM_MODULE = "entry.1150677641"
 COURSE_NAME = "Neurosymbolic Artificial Intelligence"
 STAGES = [
     ("Symbolic Knowledge Representation", "Turn a request into facts, connect the facts in a graph, and show why a rule applies.", "Which facts support a conclusion?", "A request", "Ava asks for camera C1.", "A recorded fact", "Requested(Ava, C1)", "An open question", "Has the desk handed it over?"),
@@ -17,7 +14,7 @@ STAGES = [
     ("LLMs and Knowledge-Grounded Reasoning", "Retrieve evidence, check a language model’s claims, and test whether a plan can reach its goal.", "Which part of a generated answer can the records support?", "A question", "Where should Ava pick up C1?", "Evidence to find", "The record for that camera and day", "An answer to check", "Does each claim have a source?"),
     ("Trustworthy and Applied Neurosymbolic AI", "Trace decisions through time, distinguish observation from intervention, and evaluate a hybrid workflow.", "What evidence would change your judgment?", "A recorded sequence", "An ID check and an equipment handoff", "A condition to test", "Did the check come first on the same request?", "A decision to audit", "Which records support the result?"),
 ]
-TABS = [("overview", "Module overview"), ("slides", "Class slides"), ("lab", "Explore"), ("practice", "Exercises"), ("notebook", "Notebook"), ("office", "Office hours"), ("question", "Ask a question")]
+TABS = [("overview", "Module overview"), ("slides", "Class slides"), ("lab", "Explore"), ("practice", "Exercises"), ("notebook", "Notebook"), ("office", "Office hours"), ("open", "Open Questions"), ("question", "Ask a question")]
 RESOURCES = {"slides":"Classroom slides", "lab":"Interactive lab", "notebook":"Worked notebook", "office":"Virtual office hours"}
 OUTCOMES = [
     "Represent a situation using facts, quantified rules and a knowledge graph. Trace a conclusion to its premises.",
@@ -203,12 +200,12 @@ def build_module(m, d, transition, trace):
         if key=="slides": extra=link("slides.html#7","End-of-module questions")+" · "+link("slides.html#8","Closing slide")
         if key=="notebook" and n in (7,8,10,12): extra+=stage_extra(stage,"../")
         if key=="office": extra=cta("#question","Ask a new question","outline")
-        version = "&amp;v=qa2" if key == "office" else ""
+        version = "&amp;v=inbox1" if key == "office" else ""
         panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(f"CS 691 · Module {mid}")}<h2>{title}</h2><p>{descriptions[key]}</p></div><div class="controls"><button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a></div></div><div class="controls">{extra}</div><iframe class="frame" id="frame-{key}" data-src="{key}.html?embed=1{version}" title="Module {mid} {title}" allowfullscreen></iframe></div>'
     practice=panel("Check your understanding",assessment(d))+panel("End-of-module exercises",'<p>Try each question before opening the hint or worked answer. The in-class variant asks you to apply the same skills to a new case. '+link("../syllabus.html#grading","Assessment details →")+'</p>'+exercises(m["exercises"]))
     panels["practice"]=practice
-    form=FORM+"?"+urlencode({"usp":"pp_url",FORM_MODULE:f"CS 691 · Module {mid}"})
-    panels["question"]=panel("Ask a question",f'<p>Ask about a slide, example, or exercise in Module {mid}. Your question goes to Professor Roy’s CS 691 register. Return to this module’s FAQ for the answer.</p><div class="controls">{link(form,"Open the form in a new tab ↗","form-link")} {link("#office","Browse the FAQ")}</div><iframe class="question-frame" data-src="{txt(form)}&amp;embedded=true" title="Submit a question for CS 691 Module {mid}" loading="lazy"></iframe>')
+    panels["open"]=panel("Open Questions",'<div data-tr-open> </div>')
+    panels["question"]=panel("Ask a question",f'<div data-tr-register data-module="neurosymbolic-ai/module-{mid}">Loading the instructor form…</div><link rel="stylesheet" href="../../../assets/tutor/questions.css?v=1"><script type="module" src="../../../assets/tutor/chat.js?v=inbox1"></script>')
     content=''.join(f'<section data-section="{k}" id="panel-{k}" role="tabpanel" aria-labelledby="tab-{k}" {"" if k=="overview" else "hidden"}>{panels[k]}</section>' for k,v in TABS)
     body=header(1,tabs,tools)+f'<main class="tr-curr-page" id="main">{content}</main>'+footer(1,navlink)
     yield path+"index.html",shell(f"Module {mid} · {m['title']}",body,1,scripts=scripts)

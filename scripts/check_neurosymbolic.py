@@ -6,7 +6,7 @@ from urllib.parse import urlsplit, parse_qs, unquote
 import json
 import sys
 
-from build_neurosymbolic import COURSE, ROOT, FORM, FORM_MODULE, TABS, generate, read
+from build_neurosymbolic import COURSE, ROOT, TABS, generate, read
 from check_curriculum import Page
 
 
@@ -44,9 +44,8 @@ def check():
             n=m["n"]; folder=COURSE/f"module-{n:02}"
             module=pages[folder/"index.html"]
             require([b.get("data-tab") for b in module.iter("button") if b.get("data-tab")]==[k for k,_ in TABS],f"Module {n} tabs")
-            frame=module.find(".//iframe[@class='question-frame']")
-            u=urlsplit(frame.get("data-src",""))
-            require(u.scheme+"://"+u.netloc+u.path==FORM and parse_qs(u.query).get(FORM_MODULE)==[f"CS 691 · Module {n:02}"],f"Module {n} question routing")
+            form=module.find(".//*[@data-tr-register]")
+            require(form is not None and form.get("data-module")==f"neurosymbolic-ai/module-{n:02}",f"Module {n} question routing")
             deck=pages[folder/"slides.html"]
             slides=[a for a in deck.iter("article") if a.get("data-slide")]
             require(len(slides)==8 and all(s.find(".//details/summary") is not None for s in slides),f"Module {n} answer disclosures")

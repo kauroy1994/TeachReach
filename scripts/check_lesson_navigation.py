@@ -179,12 +179,10 @@ def check_released_module(page, module):
     expect(page).to_have_url(urljoin(route, "index.html#question"))
     questions = page.locator('[data-section="question"]')
     expect(questions).to_be_visible()
-    form_url = questions.locator("iframe").get_attribute("data-src")
-    for external in (form_url, questions.locator("a.form-link").get_attribute("href")):
-        form = urlsplit(external)
-        assert form.hostname == "docs.google.com" and "/forms/" in form.path, external
-        assert parse_qs(form.query)["entry.2083969021"][0].startswith(f"Module {module:02} · "), external
-    expect(questions.locator("iframe")).to_have_attribute("src", form_url)
+    expect(questions.locator("[data-tr-register]")).to_have_attribute("data-module", f"ml-foundations/module-{module:02}")
+    expect(questions.get_by_role("button", name="Send to instructor")).to_be_visible()
+    open_tab(page, "open")
+    expect(page.locator("[data-tr-open]")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), route
 
 
@@ -192,8 +190,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN"))
     for width in [1280, 390]:
         page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
-        page.route("https://docs.google.com/forms/**", lambda route: route.fulfill(
-            content_type="text/html", body="<title>External Google Form</title>"))
+        page.route("https://*.workers.dev/questions**", lambda route: route.fulfill(
+            headers={"Access-Control-Allow-Origin": "*"}, json={"pending": 0, "items": []}))
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         for module, count in decks:

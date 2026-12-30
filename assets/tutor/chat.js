@@ -124,7 +124,7 @@ function loadVerification() {
   return apiPromise;
 }
 
-async function verify(container, siteKey) {
+async function verify(container, siteKey, action="teachreach_office") {
   const api = await loadVerification();
   let id, timer;
   try {
@@ -132,7 +132,7 @@ async function verify(container, siteKey) {
       const fail = () => reject(new Error("Verification did not finish. Your question is ready to try again."));
       timer = setTimeout(fail, 120000);
       id = api.render(container, {
-        sitekey: siteKey, action: "teachreach_office", size: "compact", theme: "light",
+        sitekey: siteKey, action, size: "compact", theme: "light",
         callback: resolve, "error-callback": fail, "expired-callback": fail, "timeout-callback": fail
       });
     });
@@ -222,6 +222,7 @@ function voicePanel(container, row, tickets, before = null, questionTickets) {
         request.section="question";
         request.question=row.spokenQuestion || row.question;
       }
+      if(!tickets && row.publication){request.publication=row.publication;request.revision=row.revision}
       const pending = fetch(worker + "/voice", {method:"POST",body:JSON.stringify(request),
         headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(60000)})
         .then(async res => {
@@ -624,7 +625,7 @@ function attach(host) {
       const local = await prepared(module);
       const overview = wantsOverview(question) && local.find(row => row.kind === "overview");
       if (overview) return showPrepared(overview, question);
-      const match = exactAnswer(local, question);
+      const match = exactAnswer(instructorRows,question) || exactAnswer(local, question);
       if (match) return showPrepared(match, question);
       const other = (await Promise.all(modules.filter(m => m !== module).map(prepared))).flat();
       rows = [...local, ...other];
@@ -657,3 +658,124 @@ function attach(host) {
 }
 
 document.querySelectorAll("[data-tr-tutor]").forEach(attach);
+
+// The module only receives a count for unreviewed questions. Drafts and
+// original text never enter this document.
+function connectQuestions(module,host,formRoot,openRoot) {
+  const tab=document.querySelector('[data-tab="open"],.activity-nav a[href="#open"]');
+  const replies=element("section","","tr-published");
+  replies.hidden=true;
+  if(host)host.after(replies);
+  const page="courses/"+module+"/";
+  const office=module.startsWith("research-mentoring/")?"#office":"index.html#office";
+  const open=module.startsWith("research-mentoring/")?"#open":"index.html#open";
+  const actions=element("div","","tr-inbox-actions");
+  const countLink=link("Open Questions",open,"_top");
+  const reload=element("button","Refresh");
+  reload.type="button";
+  if(host){
+    actions.append(countLink,reload);
+    host.prepend(actions);
+  }
+  const notice=element("p","Loading questions…");
+  const list=element("div");
+  if(openRoot){
+    const refreshButton=element("button","Refresh questions");
+    refreshButton.type="button";
+    refreshButton.onclick=()=>refresh();
+    openRoot.append(notice,list,refreshButton,document.createTextNode("  "),link("See answered questions",office,"_self"));
+    notice.setAttribute("role","status");
+  }
+  let fingerprint="",loading;
+  async function update(){
+    try {
+      const res=await fetch(worker+"/questions?module="+encodeURIComponent(module),{signal:AbortSignal.timeout(10000),cache:"no-store"});
+      if(!res.ok)throw Error();
+      const {items,pending}=await res.json();
+      const waiting=items.filter(x=>x.status==="open"),answers=items.filter(x=>x.status==="published");
+      const total=waiting.length+pending;
+      const label="Open Questions ("+total+")";
+      countLink.textContent=label;
+      if(tab)tab.textContent=label;
+      notice.textContent=(pending ? pending+(pending===1?" question is":" questions are")+" awaiting privacy review. ":"")+
+        (waiting.length?"These questions are waiting for an instructor answer.":pending?"Approved wording will appear here.":"No questions are waiting for an answer.");
+      list.replaceChildren(...waiting.map(x=>element("p",x.question,"tr-waiting")));
+      const signature=JSON.stringify(answers);
+      if(host && signature!==fingerprint){
+        if(fingerprint && replies.querySelector("details[open]"))stopCurrent?.();
+        fingerprint=signature;
+        replies.hidden=!answers.length;
+        replies.replaceChildren(element("h2","Answers from Prof. Roy"));
+        instructorRows=answers.map(x=>({...x,module,publication:x.id,title:"Instructor answer",url:page+"#office"}));
+        for(const row of instructorRows){
+          const faq=element("details");
+          faq.dataset.faq="";
+          const body=element("p",row.answer);
+          faq.append(element("summary",row.question),body);
+          replies.append(faq);
+          voicePanel(faq,row,null,body);
+        }
+      }
+    } catch{
+      notice.textContent="Questions could not be loaded. Please refresh.";
+      countLink.textContent="Open Questions";
+      if(tab)tab.textContent="Open Questions";
+    }
+  }
+  function refresh(){
+    if(!loading)loading=update().finally(()=>{loading=null});
+    return loading;
+  }
+  reload.onclick=refresh;
+  tab?.addEventListener("click",refresh);
+  document.querySelector('[data-tab="office"]')?.addEventListener("click",()=>{
+    for(const f of document.querySelectorAll('iframe[title*="office" i]'))f.contentWindow?.postMessage("tr-refresh",location.origin);
+  });
+  window.addEventListener("message",e=>{if(e.origin===location.origin && e.data==="tr-refresh")refresh()});
+  window.addEventListener("focus",refresh);
+  window.addEventListener("pageshow",refresh);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+  setInterval(()=>{if(!document.hidden&&(openRoot?.getClientRects().length||host?.getClientRects().length))refresh()},60000);
+  refresh();
+  if(!formRoot)return;
+  const form=element("form");
+  const label=element("label","Your question for Prof. Roy");
+  const box=element("textarea");
+  box.id=label.htmlFor="tr-registration-text";
+  box.rows=5;box.maxLength=500;box.minLength=5;box.required=true;
+  box.placeholder="Which slide, example or step would you like explained?";
+  const submit=element("button","Send to instructor");
+  const challenge=element("div","","tr-tutor-challenge");
+  const status=element("p");
+  status.setAttribute("role","status");
+  form.append(label,box,element("p","Use course content only. Leave out names, grades and personal details. Your question will be saved and emailed to the instructor. After review, the question and answer may be shared anonymously and read aloud in Office Hours."),challenge,submit,status);
+  formRoot.replaceChildren(form,link("View open questions",open,"_self"));
+  if(location.hash==="#register" && formRoot.closest("details"))formRoot.closest("details").open=true;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const question=box.value.trim();
+    if(submit.disabled)return;
+    if(question.length<5){status.textContent="Please enter at least five characters.";return}
+    submit.disabled=true;box.readOnly=true;
+    try{
+      status.textContent="Checking your browser…";
+      const config=await (await fetch(worker+"/config",{signal:AbortSignal.timeout(10000)})).json();
+      if(!config.siteKey)throw Error();
+      const token=await verify(challenge,config.siteKey,"teachreach_register");
+      status.textContent="Sending your question…";
+      const res=await fetch(worker+"/register",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({module,question,token,history:[]}),signal:AbortSignal.timeout(20000)});
+      if(res.status===429){status.textContent="The submission limit was reached. Your text is saved here. Please try again later.";return}
+      if(!res.ok || !(await res.json()).accepted)throw Error();
+      box.value="";
+      status.textContent="Question received. Check Open Questions for review status and Office Hours for the answer.";
+      refresh();
+    } catch { status.textContent="Could not confirm submission. Your question is still here. Please try again." }
+    finally{submit.disabled=false;box.readOnly=false}
+  };
+}
+let instructorRows=[];
+const registrationRoot=document.querySelector("[data-tr-register]");
+const tutorRoot=document.querySelector("[data-tr-tutor]");
+const currentModule=(registrationRoot || tutorRoot)?.dataset.module;
+if(modules.includes(currentModule))connectQuestions(currentModule,tutorRoot,registrationRoot,document.querySelector("[data-tr-open]"));
