@@ -200,12 +200,12 @@ def build_module(m, d, transition, trace):
         if key=="slides": extra=link("slides.html#7","End-of-module questions")+" · "+link("slides.html#8","Closing slide")
         if key=="notebook" and n in (7,8,10,12): extra+=stage_extra(stage,"../")
         if key=="office": extra=cta("#question","Ask a new question","outline")
-        version = "&amp;v=inbox1" if key == "office" else ""
+        version = "&amp;v=inbox2" if key == "office" else ""
         panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(f"CS 691 · Module {mid}")}<h2>{title}</h2><p>{descriptions[key]}</p></div><div class="controls"><button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a></div></div><div class="controls">{extra}</div><iframe class="frame" id="frame-{key}" data-src="{key}.html?embed=1{version}" title="Module {mid} {title}" allowfullscreen></iframe></div>'
     practice=panel("Check your understanding",assessment(d))+panel("End-of-module exercises",'<p>Try each question before opening the hint or worked answer. The in-class variant asks you to apply the same skills to a new case. '+link("../syllabus.html#grading","Assessment details →")+'</p>'+exercises(m["exercises"]))
     panels["practice"]=practice
     panels["open"]=panel("Open Questions",'<div data-tr-open> </div>')
-    panels["question"]=panel("Ask a question",f'<div data-tr-register data-module="neurosymbolic-ai/module-{mid}">Loading the instructor form…</div><link rel="stylesheet" href="../../../assets/tutor/questions.css?v=1"><script type="module" src="../../../assets/tutor/chat.js?v=inbox1"></script>')
+    panels["question"]=panel("Ask a question",f'<div data-tr-register data-module="neurosymbolic-ai/module-{mid}">Loading the instructor form…</div><link rel="stylesheet" href="../../../assets/tutor/questions.css?v=2"><script type="module" src="../../../assets/tutor/chat.js?v=inbox2"></script>')
     content=''.join(f'<section data-section="{k}" id="panel-{k}" role="tabpanel" aria-labelledby="tab-{k}" {"" if k=="overview" else "hidden"}>{panels[k]}</section>' for k,v in TABS)
     body=header(1,tabs,tools)+f'<main class="tr-curr-page" id="main">{content}</main>'+footer(1,navlink)
     yield path+"index.html",shell(f"Module {mid} · {m['title']}",body,1,scripts=scripts)

@@ -667,8 +667,8 @@ function connectQuestions(module,host,formRoot,openRoot) {
   replies.hidden=true;
   if(host)host.after(replies);
   const page="courses/"+module+"/";
-  const office=module.startsWith("research-mentoring/")?"#office":"index.html#office";
-  const open=module.startsWith("research-mentoring/")?"#open":"index.html#open";
+  const office="#office";
+  const open=formRoot?"#open":"index.html#open";
   const actions=element("div","","tr-inbox-actions");
   const countLink=link("Open Questions",open,"_top");
   const reload=element("button","Refresh");
@@ -720,6 +720,7 @@ function connectQuestions(module,host,formRoot,openRoot) {
       notice.textContent="Questions could not be loaded. Please refresh.";
       countLink.textContent="Open Questions";
       if(tab)tab.textContent="Open Questions";
+      list.replaceChildren();
     }
   }
   function refresh(){
@@ -728,6 +729,10 @@ function connectQuestions(module,host,formRoot,openRoot) {
   }
   reload.onclick=refresh;
   tab?.addEventListener("click",refresh);
+  window.addEventListener("hashchange",()=>{
+    if(location.hash==="#open"||location.hash==="#office")refresh();
+    if(location.hash==="#register" && formRoot?.closest("details"))formRoot.closest("details").open=true;
+  });
   document.querySelector('[data-tab="office"]')?.addEventListener("click",()=>{
     for(const f of document.querySelectorAll('iframe[title*="office" i]'))f.contentWindow?.postMessage("tr-refresh",location.origin);
   });
