@@ -191,3 +191,18 @@ test("A verified change in study hours takes precedence over an answer about pra
   assert.equal(result.claims[0].text,text);
   assert.equal(result.claims[0].references[0].quote,quote);
 });
+
+test("An example stating the initial values can supplement a differently changed scenario",async()=>{
+  const question="If Ava keeps her three practice sets but studies one extra hour, what would her new feature vector be?";
+  const initial="Ava records 2 study hours and 3 practice sets. This is her feature vector.";
+  const source={...doc,url:"courses/ml-foundations/module-01/office.html?faq=faq-vector",text:initial,
+    question:"What is a vector?",answer:initial};
+  const run=make({docs:[{...doc,text:"Ava completes a fourth set."},source,
+    {...source,module:"ml-foundations/module-02",title:"Other lesson"}],index:{ava:[0,100]},
+    output:{claims:[{text:"Ava now has [3, 3].",evidence:[{id:"S2",quote:initial}]}]}});
+  const result=await (await run.invoke("/ask",{...base,question})).json();
+  const {passages}=JSON.parse(run.calls[0].messages[1].content);
+  assert.equal(passages.length,2);
+  assert.equal(passages[1].text,initial);
+  assert.equal(result.claims[0].references[0].url,source.url);
+});
