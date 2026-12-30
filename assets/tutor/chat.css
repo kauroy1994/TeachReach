@@ -138,3 +138,22 @@
   .tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {min-height:44px}
   .tr-voice [role=status]:empty {display:none}
 }
+
+/* Inline highlights preserve the line breaks and text size of the original answer. */
+:is(.tr-tutor-claim,#faqAnswer,details p) .tr-sentence,
+:is(.tr-tutor-claim,#faqAnswer,details p) .tr-word {
+  display:inline; margin:0; padding:0; font:inherit; letter-spacing:inherit;
+  text-transform:inherit; color:inherit; border:0;
+  -webkit-box-decoration-break:clone; box-decoration-break:clone;
+}
+:is(.tr-tutor-claim,#faqAnswer,details p) .tr-sentence.tr-reading {
+  background:#ffedc3; color:#302524; border-radius:.17em;
+}
+:is(.tr-tutor-claim,#faqAnswer,details p) .tr-word.tr-speaking {
+  color:white; background:#821834; border-radius:.17em;
+  box-shadow:0 0 0 .07em #821834;
+}
+@media (forced-colors:active) {
+  .tr-sentence.tr-reading {text-decoration:underline}
+  .tr-word.tr-speaking {outline:2px solid Highlight}
+}

@@ -1,3 +1,4 @@
+import { reader } from "./read-along.mjs?v=1";
 const site = new URL("../../", import.meta.url);
 const worker = "https://teachreach-office-hours.kauroy1994.workers.dev";
 const courses = { "ml-foundations": ["CS 483/583", 16], "neurosymbolic-ai": ["CS 691", 16], "research-mentoring": ["CS 696", 8] };
@@ -165,8 +166,10 @@ function voicePanel(container, row, tickets, before = null) {
   container.insertBefore(panel,before);
   let deviceStop, source, analyser, raf, active = 0, total = tickets?.length || 1;
   const audio = new Map();
+  const reading=reader(container,row.answer);
   function disconnect() {
     cancelAnimationFrame(raf);
+    reading.clear();
     if (source) {
       source.onended=null;
       source.stop();
@@ -179,6 +182,7 @@ function voicePanel(container, row, tickets, before = null) {
   }
   function reset(message) {
     active++;
+    reading.stop();
     stop.onclick=halt;
     disconnect();
     play.disabled = false;
@@ -240,6 +244,8 @@ function voicePanel(container, row, tickets, before = null) {
           stop.disabled=false;
           play.disabled=true;
           info.textContent="Playing with your device voice";
+          speech.onstart=()=>{if(stopCurrent===cancel) reading.boundary(0);};
+          speech.onboundary=e=>{if(stopCurrent===cancel) reading.boundary(e.charIndex);};
           speech.onend=end;
           speech.onerror=()=>{if(stopCurrent===cancel)reset("Device narration is unavailable.");};
           window.speechSynthesis.speak(speech);
@@ -254,6 +260,10 @@ function voicePanel(container, row, tickets, before = null) {
       if (version!==active) return;
       const buffer=await ctx.decodeAudioData(bytes.slice(0));
       if (version!==active) return;
+      // Highlighting is supplemental. A layout mismatch must never prevent playback.
+      let highlight;
+      try { highlight=reading.segment(buffer,part,total); }
+      catch { reading.stop(); }
       analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
       const values = new Float32Array(analyser.fftSize);
@@ -277,6 +287,10 @@ function voicePanel(container, row, tickets, before = null) {
         if (sec!==last) {
           last=sec;
           info.textContent=(total>1?"Part "+(part+1)+" of "+total:"Playing")+" · "+sec+" / "+Math.ceil(buffer.duration)+" s";
+        }
+        if (highlight) {
+          try { highlight(elapsed); }
+          catch { highlight=null; reading.stop(); }
         }
         if (!reduced) {
           analyser.getFloatTimeDomainData(values);
