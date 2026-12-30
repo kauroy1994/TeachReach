@@ -44,7 +44,7 @@ def check():
             n=m["n"]; folder=COURSE/f"module-{n:02}"
             module=pages[folder/"index.html"]
             require([b.get("data-tab") for b in module.iter("button") if b.get("data-tab")]==[k for k,_ in TABS],f"Module {n} tabs")
-            form=module.find(".//*[@data-tr-register]")
+            form=next((el for el in module.iter() if "data-tr-register" in el.attrib),None)
             require(form is not None and form.get("data-module")==f"neurosymbolic-ai/module-{n:02}",f"Module {n} question routing")
             deck=pages[folder/"slides.html"]
             slides=[a for a in deck.iter("article") if a.get("data-slide")]

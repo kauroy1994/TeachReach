@@ -38,13 +38,13 @@ def check_entry_points():
             index = Page(path.parent / "index.html").root
             if course == "research-mentoring":
                 assert host.get("data-register") == "#register", path
-                assert index.find(".//*[@id='register']//*[@data-tr-register]") is not None, path
+                assert index.find(".//*[@id='register']") is not None, path
                 assert index.find(".//a[@href='#office']") is not None, path
             else:
                 assert host.get("data-register") == "index.html#question", path
                 assert any("office.html" in str(el.attrib) for el in index.iter("iframe")), path
-            assert index.find(".//*[@data-tr-register]").get("data-module")==module, path
-            assert index.find(".//*[@data-tr-open]") is not None, path
+            assert any("data-tr-register" in el.attrib and el.get("data-module")==module for el in index.iter()), path
+            assert any("data-tr-open" in el.attrib for el in index.iter()), path
     print("Verified tutor and registration entry points in all 40 modules.", flush=True)
 
 

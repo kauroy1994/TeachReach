@@ -198,10 +198,9 @@ async def check_directory(page, route, report):
 async def run_viewport(browser, args, paths, width, height):
     context = await browser.new_context(viewport={"width":width,"height":height},
                                         reduced_motion="reduce", service_workers="block")
-    # The question form is the only third-party frame. Course requests can
-    # reach the local server without a Playwright callback on every asset.
-    await context.route("https://docs.google.com/forms/**", lambda route:
-                        route.fulfill(status=200, content_type="text/html", body=""))
+    # Use a deterministic count without touching the production inbox.
+    await context.route("https://*.workers.dev/questions**", lambda route:
+                        route.fulfill(headers={"Access-Control-Allow-Origin":"*"}, json={"items":[],"pending":12}))
     page = await context.new_page()
     page.set_default_timeout(10000)
     failures = []
