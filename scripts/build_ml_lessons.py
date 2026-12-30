@@ -101,7 +101,7 @@ def render(m,meta,stages):
     for key,label in RESOURCES.items():
         toolbar=f'<button type="button" class="tr-cta outline" data-full="frame-{key}">Full screen</button><a class="tr-cta outline" href="{key}.html" target="_blank" rel="noopener">Open in new tab ↗</a>'
         shortcuts={"slides":link(f"slides.html#{total-1}","End-of-module questions")+" · "+link(f"slides.html#{total}","Closing slide"),"lab":" · ".join(link(f"lab.html#experiment-{i}",v) for i,v in enumerate(meta["labs"],1)),"office":link("#question","Ask a question"),"notebook":cta(colab,"Run in Colab ↗","outline")+cta(book,"Download notebook","outline")}
-        version = "&amp;v=inbox2" if key == "office" else ""
+        version = "&amp;v=draft1" if key == "office" else ""
         panels[key]=f'<div class="tr-curr-panel"><div class="embed-header"><div>{eyebrow(prefix)}<h2>{label}</h2></div><div class="controls">{toolbar}</div></div><div class="controls">{shortcuts[key]}</div><iframe id="frame-{key}" class="frame" title="{prefix} {label}" data-src="{key}.html?embed=1{version}" allowfullscreen></iframe></div>'
     panels["practice"]=panel("Practice before the in-class assessment",'<p>Try each question, then use the hint or reveal the worked answer. The instructor grades a new in-class variant at the end of this module.</p>'+ul(meta["assessment"])+link("../syllabus.html#grading","Assessment information"))
     if "diagnostic" in m:
@@ -109,7 +109,7 @@ def render(m,meta,stages):
         panels["practice"]+=panel("Check your understanding",assessment({**m["diagnostic"],"n":n}))
     panels["practice"]+=panel("End-of-module exercises",exercises(m["exercises"]))
     panels["open"]=panel("Open Questions",'<div data-tr-open> </div>')
-    panels["question"]=panel("Ask a question",f'<div data-tr-register data-module="ml-foundations/module-{num}">Loading the instructor form…</div><link rel="stylesheet" href="../../../assets/tutor/questions.css?v=2"><script type="module" src="../../../assets/tutor/chat.js?v=inbox2"></script>')
+    panels["question"]=panel("Ask a question",f'<div data-tr-register data-module="ml-foundations/module-{num}">Loading the instructor form…</div><link rel="stylesheet" href="../../../assets/tutor/questions.css?v=2"><script type="module" src="../../../assets/tutor/chat.js?v=draft1"></script>')
     sections="".join(f'<section id="section-{k}" aria-labelledby="tab-{k}" role="tabpanel" data-section="{k}" {"" if k=="overview" else "hidden"}>{panels[k]}</section>' for k,_ in TABS)
     footer=f'<footer class="tr-course-footer"><strong>Kaushik Roy, University of Alabama</strong><span>{prefix}</span><nav>{link("../../../index.html","TeachReach Home")} {link("../index.html","Course modules")} {link(prev,f"← Module {n-1:02}")} {link(nxt,next_label)}</nav></footer>'
     yield "index.html",page("Overview",header+f'<main class="tr-curr-page" id="main">{sections}</main>'+footer,scripts=["../assets/curriculum.js"])

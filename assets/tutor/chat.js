@@ -753,7 +753,7 @@ function connectQuestions(module,host,formRoot,openRoot) {
   const challenge=element("div","","tr-tutor-challenge");
   const status=element("p");
   status.setAttribute("role","status");
-  form.append(label,box,element("p","Use course content only. Leave out names, grades and personal details. Your question will be saved and emailed to the instructor. After review, the question and answer may be shared anonymously and read aloud in Office Hours."),challenge,submit,status);
+  form.append(label,box,element("p","Use course content only. Leave out names, grades and personal details. TeachReach saves your question and emails it to the instructor. OpenAI may process it to draft a private reply. The instructor reviews what students see and must approve the answer before it can appear or be read aloud in Office Hours."),challenge,submit,status);
   formRoot.replaceChildren(form,link("View open questions",open,"_self"));
   if(location.hash==="#register" && formRoot.closest("details"))formRoot.closest("details").open=true;
   form.onsubmit=async e=>{
