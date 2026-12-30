@@ -24,16 +24,15 @@ function topics(){
     b.type='button';b.onclick=()=>{state.topic=x;topics();render()};$('topicFilters').append(b);
   });
 }
-function displayStatus(message){$('voiceStatus').textContent=message;if($('voiceStatusAnswer'))$('voiceStatusAnswer').textContent=message}
+function displayStatus(message){if($('voiceStatusAnswer'))$('voiceStatusAnswer').textContent=message}
 function setVoiceButtons(label,playing){
-  for(const id of ['voiceBtn','voiceBtnAnswer']){const b=$(id);if(b){b.disabled=false;b.textContent=label}}
-  for(const id of ['stopVoice','stopVoiceAnswer']){const b=$(id);if(b)b.disabled=!playing}
+  for(const id of ['voiceBtnAnswer']){const b=$(id);if(b){b.disabled=false;b.textContent=label}}
+  for(const id of ['stopVoiceAnswer']){const b=$(id);if(b)b.disabled=!playing}
 }
 function stop({resetStatus=true}={}){
   state.playbackToken++;
   if(voiceSupported)window.speechSynthesis.cancel();
   state.playing=false;
-  $('avatarStage').classList.remove('speaking');
   setVoiceButtons('▶ Listen to answer',false);
   if(resetStatus)displayStatus(state.chosen?'Select Listen to hear this explanation.':'Choose a question to begin.');
 }
@@ -87,13 +86,11 @@ function startSpeaking(){
   const voice=chooseVoice();
   state.playing=true;
   setVoiceButtons('↻ Replay explanation',true);
-  $('avatarStage').classList.add('speaking');
   displayStatus('Reading the explanation aloud.');
   function next(){
     if(token!==state.playbackToken)return;
     if(index>=chunks.length){
       state.playing=false;
-      $('avatarStage').classList.remove('speaking');
       setVoiceButtons('▶ Listen again',false);
       displayStatus('Finished. Choose another question or listen again.');
       return;
@@ -105,7 +102,6 @@ function startSpeaking(){
     utterance.onerror=event=>{
       if(token!==state.playbackToken)return;
       state.playing=false;
-      $('avatarStage').classList.remove('speaking');
       setVoiceButtons('▶ Listen to answer',false);
       displayStatus('Audio could not play. You can still read the explanation below.');
     };
@@ -117,9 +113,7 @@ $('faqSearch').addEventListener('input',render);
 $('clearSearch').onclick=()=>{$('faqSearch').value='';render()};
 $('refreshFaq').onclick=()=>location.reload();
 $('faqTotal').textContent=seed.length;
-$('voiceBtn').onclick=startSpeaking;
 $('voiceBtnAnswer').onclick=startSpeaking;
-$('stopVoice').onclick=()=>stop();
 $('stopVoiceAnswer').onclick=()=>stop();
 $('copyFaqCode').onclick=async()=>{
   try{await navigator.clipboard.writeText($('faqCode').textContent);$('copyFaqCode').textContent='Copied ✓';setTimeout(()=>$('copyFaqCode').textContent='Copy',1500)}

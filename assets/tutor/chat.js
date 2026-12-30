@@ -1,4 +1,4 @@
-import { reader } from "./read-along.mjs?v=1";
+import { reader } from "./read-along.mjs?v=2";
 const site = new URL("../../", import.meta.url);
 const worker = "https://teachreach-office-hours.kauroy1994.workers.dev";
 const courses = { "ml-foundations": ["CS 483/583", 16], "neurosymbolic-ai": ["CS 691", 16], "research-mentoring": ["CS 696", 8] };
@@ -145,15 +145,21 @@ async function verify(container, siteKey) {
 const unavailable = "The live tutor is unavailable right now. You can register your question for the instructor.";
 // Narration is opt-in. Only public question identifiers or server-issued tickets leave the page.
 let voiceContext, stopCurrent;
-function voicePanel(container, row, tickets, before = null) {
+function voicePanel(container, row, tickets, before = null, questionTickets) {
+  const questionNode=container.matches(".tr-tutor-turn") ? container.querySelector("h3") :
+    container.matches("[data-faq]") ? container.querySelector("summary") :
+    container.matches("details") ? container.previousElementSibling : container.querySelector("#faqQuestion");
+  const hasQuestion=!!(questionNode && row.question && (!tickets || questionTickets?.length));
+  if (hasQuestion) questionNode.classList.add("tr-narrated-question");
+  const label=hasQuestion ? "question and answer" : "answer";
   const panel = element("section","","tr-voice");
-  panel.setAttribute("aria-label","Listen to this answer");
+  panel.setAttribute("aria-label","Listen to the "+label);
   const face = element("div","","tr-voice-face");
   face.setAttribute("aria-hidden","true");
   face.style.backgroundImage = 'url("' + new URL("./roy-pilot.webp",import.meta.url).href + '")';
   const body = element("div");
   const actions = element("div","","tr-tutor-actions");
-  const play = element("button","Play answer");
+  const play = element("button","Play "+label);
   const stop = element("button","Stop");
   play.type = stop.type = "button";
   stop.disabled = true;
@@ -164,12 +170,16 @@ function voicePanel(container, row, tickets, before = null) {
   body.append(element("strong","Prof. Roy"),note,actions,info);
   panel.append(face,body);
   container.insertBefore(panel,before);
-  let deviceStop, source, analyser, raf, active = 0, total = tickets?.length || 1;
+  let deviceStop, source, analyser, raf, active = 0;
+  const sections=[];
+  if (hasQuestion) sections.push({name:"Question",tickets:questionTickets,
+    count:questionTickets?.length||1,reading:reader(container,row.question,questionNode)});
+  sections.push({name:"Answer",tickets,count:tickets?.length||1,reading:reader(container,row.answer)});
   const audio = new Map();
-  const reading=reader(container,row.answer);
+
   function disconnect() {
     cancelAnimationFrame(raf);
-    reading.clear();
+    for (const section of sections) section.reading.clear();
     if (source) {
       source.onended=null;
       source.stop();
@@ -182,11 +192,11 @@ function voicePanel(container, row, tickets, before = null) {
   }
   function reset(message) {
     active++;
-    reading.stop();
+    for (const section of sections) section.reading.stop();
     stop.onclick=halt;
     disconnect();
     play.disabled = false;
-    play.textContent = audio.has(0) ? "Replay answer" : "Play answer";
+    play.textContent = (audio.size ? "Replay " : "Play ")+label;
     stop.disabled = true;
     info.textContent = message;
     if (stopCurrent===halt || stopCurrent===deviceStop) stopCurrent=null;
@@ -204,19 +214,21 @@ function voicePanel(container, row, tickets, before = null) {
   }
 
   // Retain compressed segments only in this player. A live ticket is single-use.
-  function load(part) {
-    if (!audio.has(part)) {
-      const request = tickets ? {ticket:tickets[part]} : {module:row.module,question:row.question,part};
+  function load(index,part) {
+    const section=sections[index], key=index+":"+part;
+    if (!audio.has(key)) {
+      const request = tickets ? {ticket:section.tickets[part]} : {module:row.module,question:row.question,part};
+      if (!tickets && section.name==="Question") request.section="question";
       const pending = fetch(worker + "/voice", {method:"POST",body:JSON.stringify(request),
         headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(60000)})
         .then(async res => {
           if (!res.ok) throw Error(String(res.status));
-          if (!tickets) total = Number(res.headers.get("X-Voice-Parts")) || 1;
+          if (!tickets) section.count = Number(res.headers.get("X-Voice-Parts")) || 1;
           return res.arrayBuffer();
-        }).catch(error=>{audio.delete(part);throw error;});
-      audio.set(part,pending);
+        }).catch(error=>{audio.delete(key);throw error;});
+      audio.set(key,pending);
     }
-    return audio.get(part);
+    return audio.get(key);
   }
   play.onclick = async () => {
     stopCurrent?.();
@@ -236,7 +248,16 @@ function voicePanel(container, row, tickets, before = null) {
         fallback.onclick=()=>{
           stopCurrent?.();
           window.speechSynthesis.cancel();
-          const speech=new SpeechSynthesisUtterance(row.answer);
+          const prefix=hasQuestion ? row.question+"\n" : "";
+          const speech=new SpeechSynthesisUtterance(prefix+row.answer);
+          const boundary=at=>{
+            if(stopCurrent!==cancel) return;
+            if(at<prefix.length) sections[0].reading.boundary(at);
+            else {
+              if(hasQuestion) sections[0].reading.clear();
+              sections.at(-1).reading.boundary(at-prefix.length);
+            }
+          };
           const end=()=>{if(stopCurrent===cancel) reset("Device narration finished");};
           const cancel=()=>{reset("Stopped");window.speechSynthesis.cancel();};
           deviceStop=stopCurrent=cancel;
@@ -244,8 +265,8 @@ function voicePanel(container, row, tickets, before = null) {
           stop.disabled=false;
           play.disabled=true;
           info.textContent="Playing with your device voice";
-          speech.onstart=()=>{if(stopCurrent===cancel) reading.boundary(0);};
-          speech.onboundary=e=>{if(stopCurrent===cancel) reading.boundary(e.charIndex);};
+          speech.onstart=()=>boundary(0);
+          speech.onboundary=e=>boundary(e.charIndex);
           speech.onend=end;
           speech.onerror=()=>{if(stopCurrent===cancel)reset("Device narration is unavailable.");};
           window.speechSynthesis.speak(speech);
@@ -253,10 +274,13 @@ function voicePanel(container, row, tickets, before = null) {
         actions.append(fallback);
       }
     };
-    async function speak(part) {
-      info.textContent = total>1 ? "Preparing part "+(part+1)+" of "+total+"…" : "Preparing speech…";
+    async function speak(index,part) {
+      const section=sections[index], {reading,name}=section;
+      info.textContent="Preparing "+name.toLowerCase()+"…";
       const ctx = voiceContext;
-      const bytes=await load(part);
+      const bytes=await load(index,part);
+      const total=section.count;
+      const next=part+1<total ? [index,part+1] : index+1<sections.length ? [index+1,0] : null;
       if (version!==active) return;
       const buffer=await ctx.decodeAudioData(bytes.slice(0));
       if (version!==active) return;
@@ -274,19 +298,19 @@ function voicePanel(container, row, tickets, before = null) {
       source.onended = () => {
         if (version!==active) return;
         disconnect();
-        if (part+1<total) speak(part+1).catch(failed);
+        if (next) speak(...next).catch(failed);
         else reset("Finished");
       };
       const start = ctx.currentTime, reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       source.start();
-      if (part+1<total) load(part+1).catch(()=>{});
+      if (next) load(...next).catch(()=>{});
       let last=-1,level=0;
       function animate(){
         if (version!==active) return;
         const elapsed=ctx.currentTime-start, sec=Math.floor(elapsed);
         if (sec!==last) {
           last=sec;
-          info.textContent=(total>1?"Part "+(part+1)+" of "+total:"Playing")+" · "+sec+" / "+Math.ceil(buffer.duration)+" s";
+          info.textContent=name+(total>1?" "+(part+1)+" of "+total:"")+" · "+sec+" / "+Math.ceil(buffer.duration)+" s";
         }
         if (highlight) {
           try { highlight(elapsed); }
@@ -311,7 +335,7 @@ function voicePanel(container, row, tickets, before = null) {
     try {
       voiceContext ||= new AudioContext();
       await voiceContext.resume();
-      if (version===active) await speak(0);
+      if (version===active) await speak(0,0);
     } catch(err) {failed(err);}
   };
   return {panel,play,stop,remove(){
@@ -349,26 +373,34 @@ function attachReadings(rows) {
   if (title) {
     const byQuestion = new Map(rows.filter(r=>r.url.includes("/office.html?faq=")).map(r=>[exactKey(r.question),r]));
     const controls = document.getElementById("voiceBtnAnswer").parentElement;
-    const side = document.getElementById("voiceBtn").parentElement;
+    const jump=document.getElementById("playExample");
+    const preview=document.getElementById("exampleQuestion");
+    const browse=document.getElementById("browseQuestions");
     let current;
     function update(){
+      // Wrapping the title for highlighting is not a change of selection.
+      if (title.querySelector(".tr-sentence")) return;
       current?.remove();
       current=null;
       const row=byQuestion.get(exactKey(title.textContent));
-      for (const node of [controls,side,document.getElementById("voiceStatusAnswer"),document.getElementById("voiceStatus")])
+      for (const node of [controls,document.getElementById("voiceStatusAnswer")])
         node.classList.toggle("tr-replaced",!!row);
       if (row) current=voicePanel(controls.parentElement,row,null,controls);
+      preview.textContent=title.textContent;
       jump.hidden=!row;
     }
-    const jump = element("button","Listen to selected answer","room-button room-button-outline");
-    jump.type="button";
     jump.onclick=()=>{
       if (!current) return;
-      current.panel.scrollIntoView({block:"center"});
+      current.panel.scrollIntoView({block:"center",behavior:"instant"});
       if (!current.play.disabled) current.play.click();
       current.stop.focus({preventScroll:true});
     };
-    side.after(jump);
+    browse.onclick=()=>{
+      stopCurrent?.();
+      const search=document.getElementById("faqSearch");
+      search.focus({preventScroll:true});
+      search.closest(".room-search-wrap").scrollIntoView({block:"center",behavior:"instant"});
+    };
     const list=document.getElementById("faqList");
     const back=element("button","Back to questions","tr-back-questions");
     back.type="button";
@@ -425,7 +457,7 @@ async function liveAnswer(module, question, history, challenge, status) {
   status.textContent = "Checking your browser…";
   const token = await verify(challenge, config.siteKey);
   status.textContent = "Looking for an answer in TeachReach…";
-  const response = await fetch(worker + "/ask?avatar=1", {
+  const response = await fetch(worker + "/ask?avatar=1&question=1", {
     method: "POST", headers: {"Content-Type":"application/json"}, signal: AbortSignal.timeout(55000),
     body: JSON.stringify({module, question, history, token})
   });
@@ -499,8 +531,8 @@ function attach(host) {
   field.required = true;
   label.htmlFor = field.id;
   const notice = element("p", "Questions requiring live AI and your two most recent answered questions are sent to OpenAI. Use only course-related information you are comfortable sharing.", "tr-tutor-notice");
-  intro.textContent = "Ask a question or try an example. Select Play answer to hear Prof. Roy’s AI avatar explain the answer.";
-  notice.append(" Playing an answer may send the answer text to OpenRouter and Fish Audio for synthetic speech. Avoid personal information.");
+  intro.textContent = "Ask a question or try an example. Press Play to hear Prof. Roy’s AI avatar read the question and explain the answer. Follow the highlighted words as you listen.";
+  notice.append(" Playing audio may send the question and answer text to OpenRouter and Fish Audio for synthetic speech. Avoid personal information.");
   const actions = element("div", "", "tr-tutor-actions");
   const submit = element("button", "Ask question");
   submit.type = "submit";
@@ -528,12 +560,12 @@ function attach(host) {
   let pending = false;
   const history = [];
 
-  function record(question, claims, row, tickets) {
+  function record(question, claims, row, tickets, questionTickets) {
     const turn = element("article", "", "tr-tutor-turn");
     turn.tabIndex = -1;
     turn.append(element("h3", question));
     drawClaims(turn, claims);
-    if (row || tickets?.length) voicePanel(turn,row || {answer:claims.map(c=>c.text).join(" ")},tickets,turn.querySelector(".tr-tutor-claim"));
+    if (row || tickets?.length) voicePanel(turn,row || {question,answer:claims.map(c=>c.text).join(" ")},tickets,turn.querySelector(".tr-tutor-claim"),questionTickets);
     log.append(turn);
     history.push(question);
     if (history.length > 2) history.shift();
@@ -543,7 +575,7 @@ function attach(host) {
   }
 
   function showPrepared(row, question = row.question) {
-    record(question, [{text:row.answer, references:[{title:row.title, url:row.url, quote:row.quote || row.answer}]}],row);
+    record(exactKey(question)===exactKey(row.question)?question:row.question, [{text:row.answer, references:[{title:row.title, url:row.url, quote:row.quote || row.answer}]}],row);
   }
 
   function offerRelated(rows, question) {
@@ -594,7 +626,7 @@ function attach(host) {
       const cross = exactAnswer(rows, question);
       if (cross) return showPrepared(cross, question);
       const result = await liveAnswer(module, question, history, challenge, status);
-      if (result.status === "answered") return record(question, result.claims, null, result.voiceTickets || (result.voiceTicket && [result.voiceTicket]));
+      if (result.status === "answered") return record(question, result.claims, null, result.voiceTickets || (result.voiceTicket && [result.voiceTicket]),result.questionTickets);
       const turn = element("article", "", "tr-tutor-turn");
       turn.tabIndex = -1;
       const fallback = element("p", "I couldn’t verify an answer in the TeachReach materials I found. ");

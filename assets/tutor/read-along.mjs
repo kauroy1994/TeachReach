@@ -161,10 +161,10 @@ function span(name,text="") {
 
 // Decorate only the plain answer text. Preserve links, source quotations,
 // disclosure controls, whitespace, and any neighboring worked examples.
-export function reader(container,answer) {
+export function reader(container,answer,questionNode=null) {
   let plan,active,follow=false,listeners;
   function build() {
-    const targets=container.matches(".tr-tutor-turn")
+    const targets=questionNode ? [questionNode] : container.matches(".tr-tutor-turn")
       ? [...container.querySelectorAll(":scope > .tr-tutor-claim")]
       : [container.querySelector(":scope > #faqAnswer") || container.querySelector(":scope > p")];
     const nodes=targets.map(el=>el?.firstChild);
