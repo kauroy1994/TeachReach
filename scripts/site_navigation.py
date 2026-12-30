@@ -25,13 +25,8 @@ def add_navigation(page, html):
         if page.parent.name.startswith("module-") and page.name != "index.html":
             links.append(anchor(str(page.parent / "index.html"), "Module "+page.parent.name[-2:]))
     bar = '<nav id="tr-global-nav" aria-label="TeachReach navigation">' + "".join(links) + '</nav>'
-    version = ""
-    if len(page.parts) == 4 and page.parent.name.startswith("module-"):
-        if page.name == "office.html" or (page.parts[1] == "research-mentoring" and page.name == "index.html"):
-            version = "?v=mobile4"
-        elif page.name == "index.html":
-            version = "?v=qa2"
-    head = f'<link rel="stylesheet" href="{url("assets/navigation.css")}{version}"><script defer src="{url("assets/navigation.js")}"></script>'
+    version = "?v=signin2" if page.name in {"index.html", "office.html", "navigate.html"} else ""
+    head = f'<link rel="stylesheet" href="{url("assets/navigation.css")}{version}"><script defer src="{url("assets/navigation.js")}{version}"></script>'
     if 'id="tr-global-nav"' in html: return html
     return re.sub(r'(<body\b[^>]*>)', lambda m:m[0]+bar,html.replace("</head>",head+"</head>",1), count=1, flags=re.I)
 

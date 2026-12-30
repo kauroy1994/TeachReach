@@ -5,7 +5,7 @@
 #tr-global-nav a:hover,#tr-global-nav a:focus-visible{background:#8e243b;text-decoration:underline}
 #tr-global-nav a:focus-visible{outline:2px solid white;outline-offset:-3px}
 html.tr-inner-resource{--tr-nav-height:0px}
-html.tr-inner-resource #tr-global-nav{display:none}
+html.tr-inner-resource #tr-global-nav{display:none!important}
 body .tr-curr-header,body .site-header.tr-module-header{top:var(--tr-nav-height)}
 body.tr-slide-page .deck{height:calc(100dvh - var(--tr-nav-height))!important}
 .lesson-directory{max-width:1050px}
