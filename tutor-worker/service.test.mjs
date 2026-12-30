@@ -47,7 +47,8 @@ test("Each delivered statement carries an exact quotation and the catalogue's ow
   assert.deepEqual(answer.claims[0].references,[{title:doc.title,url:doc.url,quote:"A matrix has two axes"}]);
   assert.equal(run.calls.length,2);
   for (const call of run.calls) {
-    assert.equal(call.model,"gpt-4.1-mini");
+    assert.equal(call.model,"gpt-5.4-mini");
+    assert.equal(call.reasoning_effort,"none");
     assert.equal(call.store,false);
     assert.equal(call.response_format.json_schema.strict,true);
     assert.ok(call.max_completion_tokens < 1000);
@@ -105,6 +106,7 @@ test("Verification, quotas, prerequisites and backend error paths fail safely", 
     assert.equal(run.calls.length,opts.failure ? 1 : 0);
   }
   const run=make();
+  assert.equal((await (await run.invoke("/")).json()).model,"gpt-5.4-mini");
   assert.deepEqual(await (await run.invoke("/config")).json(),{siteKey:"public-site-key"});
   delete run.env.OPENAI_API_KEY;
   assert.equal((await run.invoke("/config")).status,503);

@@ -1,7 +1,7 @@
 import { retrieve } from "./retrieval.mjs";
 
 const SITE = "https://kauroy1994.github.io";
-const MODEL = "gpt-4.1-mini";
+const MODEL = "gpt-5.4-mini";
 const CHAT = "https://api.openai.com/v1/chat/completions";
 const VERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const MAX_BYTES = 8000;
@@ -65,7 +65,7 @@ async function generate(fetcher, key, instructions, payload, name, schema, token
   const response = await fetcher(CHAT, {
     method: "POST", signal: AbortSignal.timeout(22000),
     headers: {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-    body: JSON.stringify({model: MODEL, store: false, temperature: 0, max_completion_tokens: tokens,
+    body: JSON.stringify({model: MODEL, store: false, reasoning_effort: "none", max_completion_tokens: tokens,
       messages: [{role: "system", content: instructions}, {role: "user", content: JSON.stringify(payload)}],
       response_format: {type: "json_schema", json_schema: {name, strict: true, schema}}})
   });
@@ -105,7 +105,7 @@ export function createTutor(sources, postings, fetcher = fetch) {
     const origin = request.headers.get("Origin"), path = new URL(request.url).pathname;
     const respond = (data, status) => reply(origin, data, status);
     const ready = Boolean(env.OPENAI_API_KEY && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.BUDGET && env.BURST);
-    if (path === "/" && request.method === "GET") return respond({service: "TeachReach office hours", configured: ready});
+    if (path === "/" && request.method === "GET") return respond({service: "TeachReach office hours", configured: ready, model: MODEL});
     if (origin !== SITE) return respond({error: "Forbidden"}, 403);
     if (path !== "/config" && path !== "/ask") return respond({error: "Unknown endpoint"}, 404);
     if (request.method === "OPTIONS") return respond(null, 204);
