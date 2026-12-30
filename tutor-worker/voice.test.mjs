@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createTutor } from "./service.mjs";
 import { TutorBudget } from "./budget.mjs";
 
-test("Voice pilot accepts one verified Module 1 answer once, never arbitrary narration", async () => {
+test("Voice accepts verified answers from every module once, never arbitrary narration", async () => {
   const db = new DatabaseSync(":memory:");
   let alarm, synths = 0, allow = true;
   const storage = {sql:{exec(sql,...args) {
@@ -34,7 +34,16 @@ test("Voice pilot accepts one verified Module 1 answer once, never arbitrary nar
   const call = (path,body,site=origin)=>handler(new Request("https://test.example"+path,{method:"POST",
     headers:{Origin:site,"CF-Connecting-IP":"192.0.2.3","Content-Type":"application/json"},body:JSON.stringify(body)}),env);
   const ask = async (name=module)=> (await call("/ask?avatar=1",{module:name,question:"Matrix?",history:[],token:"t"})).json();
-  assert.equal((await ask("ml-foundations/module-02")).voiceTicket,undefined);
+  for (const [course,count] of [["ml-foundations",16],["neurosymbolic-ai",16],["research-mentoring",8]]) {
+    for (let i=1;i<=count;i++) {
+      const name = course+"/module-"+String(i).padStart(2,"0");
+      const result = await ask(name);
+      assert.ok(result.voiceTicket,name);
+      assert.equal(await (await call("/voice",{ticket:result.voiceTicket})).text(),"sound");
+    }
+  }
+  assert.equal(synths,40);
+  synths=0;
   allow=false;
   assert.equal((await ask()).voiceTicket,undefined);
   allow=true;
@@ -52,4 +61,45 @@ test("Voice pilot accepts one verified Module 1 answer once, never arbitrary nar
   assert.equal((await call("/voice",{ticket:second.voiceTicket})).status,410);
   assert.equal(synths,1);
   db.close();
+});
+
+import { readFileSync } from "node:fs";
+import { parts } from "./voice.mjs";
+
+test("Every saved answer is playable by module and question, without accepting narration text",async()=>{
+  const docs = JSON.parse(readFileSync(new URL("./generated/sources.json",import.meta.url)));
+  const rows = docs.filter(r=>r.answer && r.question && /\/module-\d+$/.test(r.module));
+  const cache = new Map();
+  let calls=0;
+  const env = {TURNSTILE_SITE_KEY:"site",TURNSTILE_SECRET_KEY:"key",OPENAI_API_KEY:"test",
+    OPENROUTER_API_KEY:"speech",BUDGET:{},BURST:{limit:async()=>({success:true})},
+    ROY_VOICE:{get:async k=>k.startsWith("roy-")?"sample":cache.get(k),put:async(k,v)=>cache.set(k,v)}};
+  const handler=createTutor(docs,{},async(url,init)=>{
+    assert.ok(url.startsWith("https://openrouter.ai/"));
+    calls++;
+    const text=JSON.parse(init.body).input;
+    assert.ok(Buffer.byteLength(text)<=900);
+    return new Response(text,{headers:{"Content-Type":"audio/mpeg"}});
+  });
+  const call=body=>handler(new Request("https://test.example/voice",{method:"POST",
+    headers:{Origin:"https://kauroy1994.github.io","CF-Connecting-IP":"192.0.2.2","Content-Type":"application/json"},
+    body:JSON.stringify(body)}),env);
+  assert.equal(new Set(rows.map(r=>r.module)).size,40);
+  for(const {module,question,answer} of rows) {
+    const chunks=parts(answer);
+    assert.ok(chunks.length>0);
+    for(const [part,text] of chunks.entries()){
+      const result=await call({module,question,part});
+      assert.equal(result.status,200,module+" "+question);
+      assert.equal(Number(result.headers.get("X-Voice-Parts")),chunks.length);
+      assert.equal(await result.text(),text);
+    }
+  }
+  const {module,question}=rows[0], n=calls;
+  assert.equal((await call({module,question,part:0})).status,200);
+  for(const bad of [{module,question,part:0,text:"hello"},{module,question:"invented",part:0},
+    {module,question,part:-1},{module,question,part:900},{module:"private",question,part:0}])
+    assert.equal((await call(bad)).status,400);
+  assert.equal(calls,n);
+  assert.ok([...cache.keys()].every(key=>key.startsWith("lesson-s21-v1:")));
 });

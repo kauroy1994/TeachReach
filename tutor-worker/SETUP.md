@@ -44,3 +44,11 @@ Prepared answers run in the browser. For live answers, Cloudflare verifies a Tur
 The initial limit is 100 live questions across the site per UTC day. Each admitted question can use up to two OpenAI requests, one for the answer and one to check the evidence. OpenAI bills your API project for usage. A short-term limit of 30 submissions per minute per IP also applies. Prepared answers consume no OpenAI requests. To change the site-wide daily limit, add a Worker **Text** variable named `DAILY_QUESTIONS` with an integer from 1 through 10000.
 
 [Cloudflare Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/) · [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+## Narrated answers
+
+All three courses share the Office Hours player. Selecting Play answer requests synthetic speech from Fish Audio through OpenRouter. The Worker requires the encrypted OPENROUTER_API_KEY and the private ROY_VOICE binding with its existing voice reference and transcript. Keep the source recording and credentials out of Git. The dedicated key has a $50 monthly spending cap.
+
+For saved answers the Worker looks up the exact module and question in the public course index. The browser cannot supply narration text. The Worker reuses public MP3 segments for 30 days, keyed by the speech model, voice revision and text digest. Increment the cache prefix in voice.mjs when changing the model or voice. Generated live answers use single-use tickets valid for ten minutes. Live audio is never put in the shared cache. Reading text does not incur a speech charge. Replaying an answer reuses the audio in the open player.
+
+After building the course index, run `node --test tutor-worker/*.test.mjs` with Node 24. Check a saved example and a newly worded question in each course. Confirm that Stop silences the player, Replay starts at the beginning and the portrait returns to rest. The reduced motion setting leaves the portrait still.

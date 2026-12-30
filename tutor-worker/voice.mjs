@@ -1,35 +1,84 @@
-// The browser can redeem a single-use ticket, never submit arbitrary speech.
-const moduleOne = "ml-foundations/module-01";
+// Only course answers from the build or single-use, audited live tickets may be spoken.
 const endpoint = "https://openrouter.ai/api/v1/audio/speech";
 const enabled = env => !!(env.OPENROUTER_API_KEY && env.ROY_VOICE && env.BUDGET);
 const vault = env => env.BUDGET.get(env.BUDGET.idFromName("voice-pilot-v1"));
 
-export async function offerVoice(env, module, claims) {
-  if (module !== moduleOne || !enabled(env)) return {};
-  const text = claims.map(c => c.text).join(" ").replace(/[\[\]<>]/gu," ").replace(/\s+/gu," ").trim();
-  if (!text || new TextEncoder().encode(text).length > 1200 ||
-      /https?:\/\/|@|(?:\d[ -]?){9}/iu.test(text)) return {};
-  try {
-    const ticket = crypto.randomUUID();
-    const response = await vault(env).fetch("https://budget.internal/issue", {
-      method:"POST", body:JSON.stringify({ticket, text})
-    });
-    if (response.ok) return {voiceTicket:ticket};
-  } catch { /* Text and sources remain available. */ }
-  return {};
+
+// Leave room for multibyte notation. Prefer breaks between complete sentences.
+export function parts(text) {
+  const clean = text.replace(/[\[\]]/gu," ").replace(/<=|≤/g," less than or equal to ")
+    .replace(/>=|≥/g," greater than or equal to ").replace(/</g," less than ").replace(/>/g," greater than ")
+    .replace(/@/g," matrix multiply ").replace(/×/g," times ").replace(/→/g," to ")
+    .replace(/•/g," ").replace(/\s+/gu," ").trim();
+  const chunks = [];
+  let current = "";
+  const bytes = new TextEncoder();
+  for (const word of clean.split(" ")) {
+    if (current && ((current.length > 550 && /[.!?]$/.test(current)) ||
+        bytes.encode(current + " " + word).length > 900)) {
+      chunks.push(current);
+      current = "";
+    }
+    if (bytes.encode(word).length > 900) return [];
+    current = current ? current + " " + word : word;
+  }
+  if (current) chunks.push(current);
+  return chunks;
 }
 
-export async function redeemVoice(env, data, ip, respond, fetcher) {
-  if (!enabled(env) || !ip || typeof data?.ticket !== "string" ||
-      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(data.ticket) ||
-      Object.keys(data).length !== 1) return respond({error:"Invalid ticket"},400);
+export async function offerVoice(env, module, claims) {
+  if (!enabled(env)) return {};
+  const text = claims.map(c => c.text).join(" ");
+  if (/https?:\/\/|\S@\S|(?:\d[ -]?){9}/iu.test(text)) return {};
+  const chunks = parts(text);
+  if (!chunks.length || chunks.length > 10) return {};
+  try {
+    const tickets = await Promise.all(chunks.map(async text => {
+      const ticket = crypto.randomUUID();
+      const response = await vault(env).fetch("https://budget.internal/issue", {
+        method:"POST", body:JSON.stringify({ticket, text})
+      });
+      if (!response.ok) throw Error();
+      return ticket;
+    }));
+    return {voiceTicket:tickets[0], ...(tickets.length > 1 ? {voiceTickets:tickets} : {})};
+  } catch { return {}; }
+}
+
+async function publicKey(input) {
+  const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input));
+  return "lesson-s21-v1:" + Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+export async function redeemVoice(env, data, ip, respond, fetcher, catalog) {
+  if (!enabled(env) || !ip) return respond({error:"Voice unavailable"},503);
+  const ticket = typeof data?.ticket === "string" && Object.keys(data).length === 1 &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(data.ticket);
+  const saved = typeof data?.module === "string" && typeof data.question === "string" &&
+    Number.isInteger(data.part) && data.part >= 0 && Object.keys(data).length === 3 &&
+    catalog?.get(data.module)?.get(data.question);
+  if (!ticket && !saved) return respond({error:"Unknown answer"},400);
   let step="limit";
   try {
     if (!(await env.BURST.limit({key:"voice:"+ip})).success) return respond({error:"Busy"},429);
-    step="ticket";
-    const answer = await vault(env).fetch("https://budget.internal/redeem",{method:"POST",body:data.ticket});
-    if (!answer.ok) return respond({error:"Expired"},410);
-    const input = await answer.text();
+    let input, key;
+    const headers = new Headers(respond(null,204).headers);
+    headers.set("Content-Type","audio/mpeg");
+    if (saved) {
+      const chunks = parts(saved);
+      input = chunks[data.part];
+      if (!input) return respond({error:"Unknown segment"},400);
+      headers.set("Access-Control-Expose-Headers","X-Voice-Parts");
+      headers.set("X-Voice-Parts",String(chunks.length));
+      key = await publicKey(input);
+      const cached = await env.ROY_VOICE.get(key,"arrayBuffer").catch(()=>null);
+      if (cached?.byteLength) return new Response(cached,{headers});
+    } else {
+      step="ticket";
+      const answer = await vault(env).fetch("https://budget.internal/redeem",{method:"POST",body:data.ticket});
+      if (!answer.ok) return respond({error:"Expired"},410);
+      input = await answer.text();
+    }
     step="reference";
     const [clip, transcript] = await Promise.all(["roy-mp3-v1","roy-words-v1"].map(k=>env.ROY_VOICE.get(k)));
     if (!clip || !input) return respond({error:"Voice unavailable",status:clip?"empty":"missing"},503);
@@ -47,9 +96,13 @@ export async function redeemVoice(env, data, ip, respond, fetcher) {
       const tag = ["credit","auth","provider","endpoint","audio","reference","input","model","format","policy","limit","key","voice"].find(k=>reason.toLowerCase().includes(k));
       return respond({error:"Speech provider unavailable",status:"provider-"+audio.status+"-"+(tag || "response")},502);
     }
-    step='playback';
-    const headers = new Headers(respond(null,204).headers);
-    headers.set("Content-Type","audio/mpeg");
+    if (key) {
+      const bytes = await audio.arrayBuffer();
+      if (!bytes.byteLength) return respond({error:"Empty audio"},502);
+      // Only public course segments can enter this namespace. Never cache student conversations.
+      try { await env.ROY_VOICE.put(key,bytes,{expirationTtl:2592000}); } catch { /* Still play this response. */ }
+      return new Response(bytes,{headers});
+    }
     return new Response(audio.body,{headers});
   } catch (err) {
     const reason = ["redirect","header","timeout","illegal invocation","connection","signal","network","subrequest","fetch"].find(t=>String(err.message).toLowerCase().includes(t));

@@ -51,13 +51,17 @@ async function readInput(request) {
   return JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
 }
 
+function validModule(module) {
+  if (typeof module !== "string") return false;
+  const match = /^([a-z-]+)\/module-(\d\d)$/.exec(module);
+  return !!match && Object.hasOwn(moduleCounts,match[1]) &&
+    Number(match[2]) >= 1 && Number(match[2]) <= moduleCounts[match[1]];
+}
+
 function validInput(data) {
   if (!data || typeof data !== "object" || Object.keys(data).some(k => !["module","question","history","token"].includes(k))) return false;
-  if (typeof data.module !== "string") return false;
-  const match = /^([a-z-]+)\/module-(\d\d)$/.exec(data.module);
   const short = s => typeof s === "string" && s.trim().length > 0 && s.length <= 500;
-  return match && Object.hasOwn(moduleCounts, match[1]) &&
-    Number(match[2]) >= 1 && Number(match[2]) <= moduleCounts[match[1]] && short(data.question) &&
+  return validModule(data.module) && short(data.question) &&
     Array.isArray(data.history) && data.history.length <= 2 && data.history.every(short) &&
     typeof data.token === "string" && data.token.length > 0 && data.token.length <= 2048;
 }
@@ -100,6 +104,15 @@ export function groundedClaims(answer, sources) {
 }
 
 export function createTutor(sources, postings, fetcher = fetch) {
+  // Use the same published question / answer pairs as the static course banks.
+  const catalog = new Map();
+  for (const row of sources) {
+    if (!row.question || !row.answer || !validModule(row.module)) continue;
+    if (!catalog.has(row.module)) catalog.set(row.module,new Map());
+    const bank = catalog.get(row.module);
+    if (bank.has(row.question) && bank.get(row.question) !== row.answer) bank.set(row.question,null);
+    else bank.set(row.question,row.answer);
+  }
   const overviews = new Map(sources.filter(source => source.kind === "overview")
     .map(source => [source.module, source]));
   return async (request, env) => {
@@ -118,7 +131,7 @@ export function createTutor(sources, postings, fetcher = fetch) {
     let input;
     try { input = await readInput(request); }
     catch { return respond({error: "Invalid question"}, 400); }
-    if (path === "/voice") return redeemVoice(env,input,request.headers.get("CF-Connecting-IP"),respond,fetcher);
+    if (path === "/voice") return redeemVoice(env,input,request.headers.get("CF-Connecting-IP"),respond,fetcher,catalog);
     if (!validInput(input)) return respond({error: "Invalid question"}, 400);
     const {module, question, history, token} = input;
     try {
@@ -158,7 +171,7 @@ export function createTutor(sources, postings, fetcher = fetch) {
       const checked = await generate(fetcher, env.OPENAI_API_KEY, audit, {module, question, history, claims: evidence, publishedAnswers: published}, "evidence_check", verdictSchema, 65);
       const direct = published.find(p => p.id === checked?.directAnswerId);
       const answered = async approved => {
-        const voice = new URL(request.url).searchParams.get("avatar") === "1"
+        const voice = new URL(request.url).searchParams.get("avatar") === "1" && validModule(module)
           ? await offerVoice(env,module,approved) : {};
         return respond({status:"answered",claims:approved,...voice});
       };
