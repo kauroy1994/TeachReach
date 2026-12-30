@@ -142,6 +142,109 @@ async function verify(container, siteKey) {
 }
 
 const unavailable = "The live tutor is unavailable right now. You can register your question for the instructor.";
+// This preview runs only on the Module 1 Office Hours page with ?avatar=1.
+const pilot = new URL(location.href).searchParams.get("avatar") === "1" &&
+  location.pathname.endsWith("/ml-foundations/module-01/office.html");
+let voiceContext, stopCurrent;
+function voicePanel(turn, ticket) {
+  const panel = element("section","","tr-voice");
+  const face = element("div","","tr-voice-face");
+  face.setAttribute("aria-hidden","true");
+  face.style.backgroundImage = 'url("' + new URL("./roy-pilot.webp",import.meta.url).href + '")';
+  const body = element("div");
+  const actions = element("div","","tr-tutor-actions");
+  const play = element("button","Play answer");
+  const stop = element("button","Stop");
+  play.type = stop.type = "button";
+  stop.disabled = true;
+  const note = element("span","AI avatar · Synthetic voice");
+  const info = element("div");
+  info.setAttribute("role","status");
+  actions.append(play,stop);
+  body.append(element("strong","Prof. Roy"),note,actions,info);
+  panel.append(face,body);
+  turn.insertBefore(panel,turn.querySelector(".tr-tutor-claim"));
+  let buffer, pending, source, raf, active = 0;
+  function reset(message) {
+    active++;
+    cancelAnimationFrame(raf);
+    if (source) {source.onended=null;source.stop();source.disconnect();source=null;}
+    face.style.backgroundPosition = "0% 0%";
+    play.disabled = false;
+    play.textContent = buffer ? "Replay answer" : "Play answer";
+    stop.disabled = true;
+    info.textContent = message;
+    if (stopCurrent===halt) stopCurrent=null;
+  }
+  const halt = () => reset("Stopped");
+  stop.onclick = halt;
+  play.onclick = async () => {
+    stopCurrent?.();
+    window.speechSynthesis?.cancel();
+    stopCurrent = halt;
+    const version = ++active;
+    play.disabled = true;
+    stop.disabled = false;
+    info.textContent = "Preparing speech…";
+    try {
+      voiceContext ||= new AudioContext();
+      const ctx = voiceContext;
+      await ctx.resume();
+      if (version !== active) return;
+      if (!buffer) {
+        pending ||= fetch(worker + "/voice", {method:"POST",body:JSON.stringify({ticket}),
+          headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(55000)})
+          .then(async res => {
+            if (!res.ok) {
+              const code = (await res.json().catch(()=>({}))).status;
+              throw Error("Speech unavailable (" + (code || res.status) + ").");
+            }
+            return ctx.decodeAudioData(await res.arrayBuffer());
+          });
+        buffer = await pending;
+      }
+      if (version !== active) return;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      const values = new Float32Array(analyser.fftSize);
+      source = ctx.createBufferSource();
+      source.buffer=buffer;
+      source.connect(analyser);
+      analyser.connect(ctx.destination);
+      source.onended = () => {analyser.disconnect(); reset("Finished");};
+      const start = ctx.currentTime, reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      source.start();
+      let last=-1,level=0;
+      function animate(){
+        const elapsed=ctx.currentTime-start, sec=Math.floor(elapsed);
+        if (sec!==last) {
+          last=sec;
+          info.textContent="Playing · "+sec+" / "+Math.ceil(buffer.duration)+" s";
+        }
+        if (!reduced) {
+          analyser.getFloatTimeDomainData(values);
+          let energy=0, crosses=0;
+          for (let i=0;i<values.length;i++){
+            energy+=values[i]*values[i];
+            if (i && (values[i]>0)!==(values[i-1]>0)) crosses++;
+          }
+          level=.48*level+.52*Math.sqrt(energy/values.length);
+          const mouth=level<.009?0:level<.027?1:crosses<12?3:level<.079?2:4;
+          const blink=(elapsed+1.2)%3.7<.14;
+          face.style.backgroundPosition=(mouth*25)+"% "+(blink?100:0)+"%";
+        }
+        raf=requestAnimationFrame(animate);
+      }
+      animate();
+    } catch(err) {
+      if (version!==active) return;
+      reset((err.message.startsWith("Speech unavailable")?err.message:"Audio unavailable.")+" The written answer is below.");
+      if (!buffer && pending) {play.disabled=true;play.textContent="Unavailable";}
+    }
+  };
+}
+window.addEventListener("pagehide",()=>stopCurrent?.());
+
 async function liveAnswer(module, question, history, challenge, status) {
   let config;
   try {
@@ -152,7 +255,7 @@ async function liveAnswer(module, question, history, challenge, status) {
   status.textContent = "Checking your browser…";
   const token = await verify(challenge, config.siteKey);
   status.textContent = "Looking for an answer in TeachReach…";
-  const response = await fetch(worker + "/ask", {
+  const response = await fetch(worker + (pilot ? "/ask?avatar=1" : "/ask"), {
     method: "POST", headers: {"Content-Type":"application/json"}, signal: AbortSignal.timeout(55000),
     body: JSON.stringify({module, question, history, token})
   });
@@ -226,6 +329,11 @@ function attach(host) {
   field.required = true;
   label.htmlFor = field.id;
   const notice = element("p", "Questions requiring live AI and your two most recent answered questions are sent to OpenAI. Use only course-related information you are comfortable sharing.", "tr-tutor-notice");
+  if (pilot) {
+    heading.textContent = "Ask the TeachReach tutor · Voice preview";
+    intro.textContent = "Ask a new question in your own words. Select Play answer to hear the AI avatar. Saved questions still open as text.";
+    notice.append(" Playing a live answer sends its text to OpenRouter and Fish Audio for synthetic speech. Avoid personal information.");
+  }
   const actions = element("div", "", "tr-tutor-actions");
   const submit = element("button", "Ask question");
   submit.type = "submit";
@@ -252,11 +360,12 @@ function attach(host) {
   let pending = false;
   const history = [];
 
-  function record(question, claims) {
+  function record(question, claims, ticket) {
     const turn = element("article", "", "tr-tutor-turn");
     turn.tabIndex = -1;
     turn.append(element("h3", question));
     drawClaims(turn, claims);
+    if (pilot && ticket) voicePanel(turn, ticket);
     log.append(turn);
     history.push(question);
     if (history.length > 2) history.shift();
@@ -316,7 +425,7 @@ function attach(host) {
       const cross = exactAnswer(rows, question);
       if (cross) return showPrepared(cross, question);
       const result = await liveAnswer(module, question, history, challenge, status);
-      if (result.status === "answered") return record(question, result.claims);
+      if (result.status === "answered") return record(question, result.claims, result.voiceTicket);
       const turn = element("article", "", "tr-tutor-turn");
       turn.tabIndex = -1;
       const fallback = element("p", "I couldn’t verify an answer in the TeachReach materials I found. ");
