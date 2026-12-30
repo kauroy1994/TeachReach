@@ -179,3 +179,15 @@ test("SQLite daily limit is shared across requests and survives object recreatio
   assert.equal(db.prepare("SELECT n FROM usage").get().n,2);
   db.close();
 });
+
+test("A verified change in study hours takes precedence over an answer about practice sets",async()=>{
+  const question="If Ava keeps her three practice sets but studies one extra hour, what would her new feature vector be?";
+  const quote="Ava studies 2 hours and completes 3 practice sets.";
+  const answer="After another set her row is [2, 4].";
+  const text="The hours increase to 3 and practice sets remain 3, so the row is [3, 3].";
+  const run=make({docs:[{...doc,text:quote+" "+answer,question:"What if she completes another set?",answer}],
+    index:{ava:[0,120]},direct:"S1",output:{claims:[{text,evidence:[{id:"S1",quote}]}]}});
+  const result=await (await run.invoke("/ask",{...base,question})).json();
+  assert.equal(result.claims[0].text,text);
+  assert.equal(result.claims[0].references[0].quote,quote);
+});

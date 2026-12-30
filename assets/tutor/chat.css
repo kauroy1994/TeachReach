@@ -73,3 +73,8 @@
   .tr-voice .tr-voice-face {width:84px}
   .tr-voice>div+div {flex-basis:155px}
 }
+
+.room-left .room-voice.tr-replaced + button.room-button {
+  color:#fff!important;background:#841b32!important;border-color:#841b32!important;margin:1rem 0 .25rem;
+}
+.room-left .room-voice.tr-replaced + button.room-button:hover {background:#641427!important}
