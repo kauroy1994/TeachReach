@@ -43,3 +43,33 @@
 [data-tr-tutor] .tr-tutor-example {margin: .4rem 0 .7rem; color: #51464a; font-size: .9rem}
 [data-tr-tutor] .tr-tutor-example:empty {display: none}
 [data-tr-tutor] .tr-tutor-example button {display: inline; border: 0; padding: 0; background: transparent; color: var(--tutor-accent); font: inherit; line-height: 1.45; text-align: left; text-decoration: underline; text-underline-offset: .15em; white-space: normal; cursor: pointer}
+
+/* Shared player for tutor turns, FAQ cards and seminar explanations. */
+.tr-replaced {display:none!important}
+.tr-voice {
+  box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:1rem;
+  min-width:0; max-width:100%; padding:.85rem; margin:.8rem 0 1rem; text-align:left;
+  background:#fbf6f3; border:1px solid #ebdcd6; border-radius:12px; color:#31232a;
+  font:1rem/1.45 system-ui,sans-serif; overflow-wrap:anywhere;
+}
+.tr-voice .tr-voice-face {
+  width:clamp(90px,10vw,132px); flex:0 0 auto; max-width:100%; aspect-ratio:1; border-radius:50%;
+  background-size:500% 200%; background-repeat:no-repeat; box-shadow:0 0 0 2px white;
+}
+.tr-voice>div+div {flex:1 1 172px;min-width:0}
+.tr-voice strong,.tr-voice span {display:block;line-height:1.4}
+.tr-voice strong {font:700 1.15rem Georgia,serif;color:#31232a}
+.tr-voice span,.tr-voice [role=status] {font-size:.82rem;color:#594c4e;margin:.3rem 0}
+.tr-voice .tr-tutor-actions {display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0 0}
+.tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {
+  font:650 .9rem/1.4 system-ui,sans-serif;cursor:pointer;padding:.5rem .7rem;color:white;
+  background:#841b32;border:1px solid #841b32;border-radius:.5rem;min-height:40px;max-width:100%;white-space:normal;
+}
+.tr-voice .tr-tutor-actions button+button,[data-tr-tutor] .tr-voice .tr-tutor-actions button+button {background:white;color:#841b32}
+.tr-voice .tr-tutor-actions button:disabled {cursor:default;opacity:.6}
+.tr-voice .tr-tutor-actions button:focus-visible {outline:3px solid #2763a6;outline-offset:3px}
+@media (max-width:560px) {
+  .tr-voice {gap:.6rem;padding:.75rem;justify-content:center}
+  .tr-voice .tr-voice-face {width:84px}
+  .tr-voice>div+div {flex-basis:155px}
+}
