@@ -155,7 +155,7 @@ async function liveAnswer(module, question, history, challenge, status) {
   const response = await fetch(worker + "/ask", {
     method: "POST", headers: {"Content-Type":"application/json"}, signal: AbortSignal.timeout(55000),
     body: JSON.stringify({module, question, history, token})
-  });
+  }).catch(() => { throw new Error(unavailable + " (Reference network)"); });
   if (response.status === 429) throw new Error("The tutor has reached its question limit. Try again later or register your question.");
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.code;
