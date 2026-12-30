@@ -54,8 +54,9 @@ export async function redeemVoice(env, data, ip, respond, fetcher, catalog) {
   if (!enabled(env) || !ip) return respond({error:"Voice unavailable"},503);
   const ticket = typeof data?.ticket === "string" && Object.keys(data).length === 1 &&
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(data.ticket);
+  const questionOnly = data?.section === "question";
   const saved = typeof data?.module === "string" && typeof data.question === "string" &&
-    Number.isInteger(data.part) && data.part >= 0 && Object.keys(data).length === 3 &&
+    Number.isInteger(data.part) && data.part >= 0 && Object.keys(data).length === (questionOnly ? 4 : 3) &&
     catalog?.get(data.module)?.get(data.question);
   if (!ticket && !saved) return respond({error:"Unknown answer"},400);
   let step="limit";
@@ -65,7 +66,7 @@ export async function redeemVoice(env, data, ip, respond, fetcher, catalog) {
     const headers = new Headers(respond(null,204).headers);
     headers.set("Content-Type","audio/mpeg");
     if (saved) {
-      const chunks = parts(saved);
+      const chunks = parts(questionOnly ? data.question : saved);
       input = chunks[data.part];
       if (!input) return respond({error:"Unknown segment"},400);
       headers.set("Access-Control-Expose-Headers","X-Voice-Parts");

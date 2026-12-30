@@ -6,6 +6,7 @@ import { TutorBudget } from "./budget.mjs";
 
 test("Voice accepts verified answers from every module once, never arbitrary narration", async () => {
   const db = new DatabaseSync(":memory:");
+  let expected, readQuestion=true;
   let alarm, synths = 0, allow = true;
   const storage = {sql:{exec(sql,...args) {
     const rows = db.prepare(sql).all(...args);
@@ -23,12 +24,12 @@ test("Voice accepts verified answers from every module once, never arbitrary nar
       if (url.includes("siteverify")) return Response.json({success:true,hostname:"kauroy1994.github.io",action:"teachreach_office"});
       if (url.includes("openrouter.ai")) {
         synths++;
-        assert.equal(JSON.parse(init.body).input,text);
+        assert.equal(JSON.parse(init.body).input,expected || text);
         assert.equal(init.headers.Authorization,"Bearer speech");
         return new Response("sound",{headers:{"Content-Type":"audio/mpeg"}});
       }
       const content = JSON.parse(init.body).response_format.json_schema.name==="course_answer" ?
-        {claims:[{text,evidence:[{id:"S1",quote:text}]}]} : {supported:allow,directAnswerId:""};
+        {claims:[{text,evidence:[{id:"S1",quote:text}]}]} : {supported:allow,directAnswerId:"",readQuestion};
       return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(content)}}]});
     });
   const call = (path,body,site=origin)=>handler(new Request("https://test.example"+path,{method:"POST",
@@ -60,6 +61,17 @@ test("Voice accepts verified answers from every module once, never arbitrary nar
   await counter.alarm();
   assert.equal((await call("/voice",{ticket:second.voiceTicket})).status,410);
   assert.equal(synths,1);
+  const questionCall = async question => (await call("/ask?avatar=1&question=1",{module,question,history:[],token:"t"})).json();
+  expected="Matrix?";
+  const reply=await questionCall(expected);
+  assert.ok(reply.voiceTicket && reply.questionTickets?.length===1);
+  const request={ticket:reply.questionTickets[0]};
+  assert.equal(await (await call("/voice",request)).text(),"sound");
+  assert.equal((await call("/voice",request)).status,410);
+  assert.equal((await questionCall("Matrix? student@example.org")).questionTickets,undefined);
+  readQuestion=false;
+  const withheld=await questionCall(expected);
+  assert.ok(withheld.voiceTicket && !withheld.questionTickets);
   db.close();
 });
 
@@ -86,6 +98,11 @@ test("Every saved answer is playable by module and question, without accepting n
     body:JSON.stringify(body)}),env);
   assert.equal(new Set(rows.map(r=>r.module)).size,40);
   for(const {module,question,answer} of rows) {
+    for(const [part,spoken] of parts(question).entries()){
+      const result=await call({module,question,part,section:"question"});
+      assert.equal(result.status,200);
+      assert.equal(await result.text(),spoken);
+    }
     const chunks=parts(answer);
     assert.ok(chunks.length>0);
     for(const [part,text] of chunks.entries()){
@@ -97,7 +114,7 @@ test("Every saved answer is playable by module and question, without accepting n
   }
   const {module,question}=rows[0], n=calls;
   assert.equal((await call({module,question,part:0})).status,200);
-  for(const bad of [{module,question,part:0,text:"hello"},{module,question:"invented",part:0},
+  for(const bad of [{module,question:"invented",section:"question",part:0},{module,question,section:"other",part:0},{module,question,part:0,text:"hello"},{module,question:"invented",part:0},
     {module,question,part:-1},{module,question,part:900},{module:"private",question,part:0}])
     assert.equal((await call(bad)).status,400);
   assert.equal(calls,n);
