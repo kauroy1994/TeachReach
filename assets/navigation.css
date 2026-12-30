@@ -92,3 +92,22 @@ body .tr-lesson-portrait {
     background:white;overscroll-behavior:contain;
   }
 }
+
+/* Keep instructor access visible without displacing the course and module links. */
+#tr-global-nav a.tr-instructor {
+  margin-inline-start:auto;
+  font-weight:750;
+  background:rgba(255,255,255,.1);
+  box-shadow:inset 0 -2px 0 rgba(255,255,255,.45);
+}
+#tr-global-nav a.tr-instructor:is(:hover,:focus-visible){background:#942943;text-decoration:underline}
+@media(max-width:600px){
+  #tr-global-nav {font-size:12px;gap:2px;padding-inline:4px}
+  #tr-global-nav a {white-space:normal;min-width:0;padding-inline:4px;text-align:center}
+  #tr-global-nav a.tr-instructor {min-width:min-content;max-width:86px}
+}
+@media(max-width:420px){
+  #tr-global-nav:has(a:nth-child(4)){display:grid;grid-template-columns:1.25fr .9fr 1fr 1.22fr;gap:0;padding:0}
+  #tr-global-nav:has(a:nth-child(5)){grid-template-columns:1.35fr .88fr 1fr .92fr 1.23fr}
+  #tr-global-nav:has(a:nth-child(4)) a {padding-inline:1px;margin:0;font-size:clamp(11px,3.4vw,12px);max-width:none;min-width:0}
+}

@@ -1,5 +1,15 @@
 (() => {
   "use strict";
+  // The homepage also carries this link in static markup.
+  const nav = document.getElementById("tr-global-nav");
+  if (nav && !nav.querySelector(".tr-instructor")) {
+    const instructor = document.createElement("a");
+    instructor.className = "tr-instructor";
+    instructor.href = "https://teachreach-office-hours.kauroy1994.workers.dev/instructor";
+    instructor.target = "_top";
+    instructor.textContent = "Instructor sign-in";
+    nav.append(instructor);
+  }
   // The outer module supplies navigation while viewing a resource inside it.
   // Restore the resource's own links when its iframe enters fullscreen.
   if (window.parent !== window) {

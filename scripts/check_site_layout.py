@@ -225,6 +225,8 @@ async def run_viewport(browser, args, paths, width, height):
                 target = urljoin(args.url.rstrip("/") + "/", name)
                 if target not in links:
                     report(path, "entry", f"missing visible navigation to {name}")
+            if links.count("https://teachreach-office-hours.kauroy1994.workers.dev/instructor") != 1:
+                report(path, "entry", "missing or duplicate visible instructor sign-in link")
             if path == "navigate.html":
                 await check_directory(page, path, report)
             elif path.startswith("courses/research-mentoring/module-") and path.endswith("/index.html"):
