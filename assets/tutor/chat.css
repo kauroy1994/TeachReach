@@ -190,12 +190,13 @@
 }
 
 /* The outer lesson already identifies the module and Office Hours. */
-html.tr-inner-resource body.room-page.room-embedded .room-left > :not(.tr-preview) {display:none}
-html.tr-inner-resource body.room-page.room-embedded .room-left {display:block!important;padding:0}
+html body.room-page.room-embedded .room-left > :not(.tr-preview) {display:none}
+html body.room-page.room-embedded .room-left {display:block!important;padding:0}
 @media (min-width:701px) and (max-width:950px) {
   .room-page:not(.room-embedded) .room-left {grid-template-columns:minmax(0,1fr) minmax(300px,1fr);align-content:center}
   .room-page:not(.room-embedded) .room-left .room-intro {margin:0}
-  .room-page.room-embedded .tr-preview {display:grid;grid-template-columns:30% 1fr;max-width:none}
+  .room-page.room-embedded .tr-preview {display:grid;grid-template-columns:30% minmax(0,1fr);max-width:none}
+  .room-page.room-embedded .tr-preview-body {min-width:0}
   .room-page.room-embedded .tr-instructor {flex-direction:column;justify-content:center;text-align:center;gap:10px;
     border-bottom:none;border-right:1px solid #ebdfd9;padding:12px}
   .room-page.room-embedded .tr-preview-body {display:grid;grid-template-columns:auto auto;gap:5px 8px;padding:16px}
@@ -204,7 +205,7 @@ html.tr-inner-resource body.room-page.room-embedded .room-left {display:block!im
   .room-page.room-embedded .tr-preview-body button {margin:0}
 }
 @media(max-width:700px) {
-  html.tr-inner-resource body.room-page.room-embedded .room-left {margin:0 7px 12px!important}
+  html body.room-page.room-embedded .room-left {margin:0 7px 12px!important}
   .room-page.room-embedded .tr-instructor {padding:10px 14px;gap:13px}
   .room-page.room-embedded .tr-instructor .tr-portrait {width:54px}
   .room-page.room-embedded .tr-instructor strong {font-size:1.12rem}
