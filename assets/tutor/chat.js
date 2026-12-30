@@ -190,9 +190,14 @@ function voicePanel(container, row, tickets, before = null) {
   const halt = () => reset("Stopped");
   stop.onclick = halt;
   const details = panel.closest("details");
-  if (details) details.addEventListener("toggle",()=>{
-    if (!details.open && stopCurrent && (stopCurrent===halt || stopCurrent===deviceStop)) stopCurrent();
-  });
+  if (details) {
+    const stopIfClosed=()=>{
+      if ((!details.open || details.hidden) && stopCurrent &&
+          (stopCurrent===halt || stopCurrent===deviceStop)) stopCurrent();
+    };
+    details.addEventListener("toggle",stopIfClosed);
+    new MutationObserver(stopIfClosed).observe(details,{attributes:true,attributeFilter:["hidden"]});
+  }
 
   // Retain compressed segments only in this player. A live ticket is single-use.
   function load(part) {
@@ -321,9 +326,6 @@ if (window.frameElement) {
     new MutationObserver(stopIfHidden).observe(section,{attributes:true,attributeFilter:["hidden","class","style"]});
   }
 }
-document.getElementById("faq-search")?.addEventListener("input",()=>{
-  if (document.querySelector("details[data-faq][hidden] .tr-voice button:disabled:first-child")) stopCurrent?.();
-});
 
 function attachReadings(rows) {
   const byURL = new Map(rows.map(row=>[row.url,row]));
@@ -356,7 +358,17 @@ function attachReadings(rows) {
     const list=document.getElementById("faqList");
     const back=element("button","Back to questions","tr-back-questions");
     back.type="button";
+    const stopSelected=()=>{
+      if (current && !current.stop.disabled) current.stop.click();
+    };
+    document.getElementById("faqSearch")?.addEventListener("input",stopSelected);
+    for (const id of ["topicFilters","clearSearch","refreshFaq"]) {
+      document.getElementById(id)?.addEventListener("click",event=>{
+        if (event.target.closest("button")) stopSelected();
+      },true);
+    }
     back.onclick=()=>{
+      stopSelected();
       const target=list.querySelector("button.active") || list.querySelector("button") || document.getElementById("faqSearch");
       target.focus({preventScroll:true});
       target.scrollIntoView({block:"center",behavior:"instant"});
