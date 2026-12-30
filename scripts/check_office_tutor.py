@@ -237,6 +237,73 @@ def check_browser(browser, site, width):
         context.close()
 
 
+def check_instructor(browser, site, width):
+    """Exercise final confirmation only against an isolated in-memory review fixture."""
+    from uuid import uuid4
+    html = (ROOT / "tutor-worker/dashboard.mjs").read_text(encoding="utf-8").split("`", 2)[1]
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    events, errors = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    rows = []
+    for course in COURSES:
+        rows.append(dict(id=str(uuid4()), module=course+"/module-01", status="review", revision=1,
+                         created=1, original="Original submission", question="What do the rows represent?",
+                         notified=True, answer="", draftState="ready",
+                         proposal=dict(question="What do the rows represent?", text="One observation per row.",
+                                       claims=[dict(text="One observation per row.",
+                                                    references=[dict(title="Course evidence", url="courses/"+course+"/module-01/", quote="One observation per row.")])])))
+    def stub(route):
+        req = route.request
+        action = urlsplit(req.url).path.rsplit("/", 1)[-1]
+        if action == "instructor":
+            return route.fulfill(content_type="text/html", body=html)
+        data = req.post_data_json
+        if action == "list":
+            return route.fulfill(json={"items": rows})
+        events.append((action, data))
+        if action == "preview":
+            return route.fulfill(json=dict(ticket="review-only", question=data["question"], answer=data["answer"]))
+        if action == "publish":
+            return route.fulfill(json={})
+        return route.fulfill(status=403, json={})
+    page.route("**/*", stub)
+    try:
+        page.goto(urljoin(site, "instructor#"+rows[0]["id"]))
+        for i, row in enumerate(rows):
+            card = page.locator("#q-"+row["id"])
+            answer = card.get_by_role("textbox", name="Instructor answer")
+            expect(answer).to_have_value("One observation per row.")
+            card.get_by_text("Supporting material for the AI draft").click()
+            expect(card.get_by_role("link", name="Course evidence")).to_be_visible()
+            answer.fill("Edited answer "+str(i))
+            for confirm in (False, True):
+                card.get_by_role("button", name="Review for publication").click()
+                dialog = page.get_by_role("dialog")
+                expect(dialog).to_be_visible()
+                expect(dialog).to_contain_text("Edited answer "+str(i))
+                publish = dialog.get_by_role("button", name="Approve and publish")
+                expect(publish).to_be_disabled()
+                assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                assert events[-1][0] == "preview"
+                if not confirm:
+                    dialog.get_by_role("button",name="Back to editing").click()
+                    expect(dialog).to_be_hidden()
+                    expect(answer).to_have_value("Edited answer "+str(i))
+                    assert len([e for e in events if e[0]=="publish"]) == i
+                else:
+                    dialog.get_by_role("checkbox").check()
+                    expect(publish).to_be_enabled()
+                    publish.click()
+                    expect(page.get_by_role("status")).to_have_text("Approved and published in Office Hours.")
+                    assert events[-1] == ("publish", {"ticket":"review-only","approved":True})
+        assert len([e for e in events if e[0]=="publish"]) == 3
+        assert not errors, errors
+        print(f"Verified instructor preview, cancellation and explicit approval for all courses at {width}px.", flush=True)
+    finally:
+        page.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site")
@@ -248,6 +315,7 @@ def main():
         browser = getattr(pw, args.engine).launch(executable_path=executable)
         try:
             for width in (1280, 320):
+                check_instructor(browser, args.site.rstrip("/") + "/", width)
                 check_browser(browser, args.site.rstrip("/") + "/", width)
         finally:
             browser.close()

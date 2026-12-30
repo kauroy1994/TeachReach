@@ -123,7 +123,86 @@ export function createTutor(sources, postings, fetcher = fetch) {
   }
   const overviews = new Map(sources.filter(source => source.kind === "overview")
     .map(source => [source.module, source]));
-  return async (request, env) => {
+  async function solve(env,module,question,history,draft=null){
+      const selected = retrieve(sources, postings, module, question + (draft?.instructions ? " "+draft.instructions : ""), history);
+      if (draft) {
+        const course=module.split("/")[0];
+        const local=selected.filter(s=>s.module.startsWith(course+"/"));
+        selected.splice(0,selected.length,...local);
+        const terms=s=>new Set(s.toLowerCase().match(/[a-z0-9]{3,}/g)||[]);
+        const query=terms(question);
+        const matches=draft.published.map(row=>{
+          const words=terms(row.question+" "+row.answer);
+          const score=[...query].filter(w=>words.has(w)).length;
+          return {...row,score:score*(row.module===module?2:1)};
+        }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+        for(const row of matches.slice(0,3))selected.push({
+          module:row.module,title:"Published instructor answer · "+row.question.slice(0,90),
+          url:"courses/"+row.module+"/#office",text:row.question+" "+row.answer,
+          question:row.question,answer:row.answer
+        });
+      }
+      // Short examples often give the starting values for a changed scenario.
+      // The posting lists for common words are pruned, so also check local answer
+      // phrases directly. Keep at most two additional excerpts, with original URLs.
+      const words = s => s.toLowerCase().match(/[a-z0-9]+/g) || [];
+      const query = words(question);
+      const phrases = new Set(query.slice(1).map((word,i)=>query[i]+" "+word)
+        .filter(pair=>pair.length>=9 && !/^(what|how|which|when|where|could|would|should|please|explain) /.test(pair)));
+      if (selected.length && phrases.size) {
+        const nearby = [];
+        for (const row of examples.get(module) || []) {
+          if (selected.some(s=>s.url===row.url && s.text.includes(row.answer))) continue;
+          const terms = words(row.answer);
+          const overlap = new Set(terms.slice(1).map((word,i)=>terms[i]+" "+word)
+            .filter(pair=>phrases.has(pair)));
+          if (!overlap.size || !normalized(row.text).includes(normalized(row.answer))) continue;
+          const score = overlap.size + new Set(terms.filter(w=>w.length>=3 && query.includes(w))).size/100;
+          nearby.push({row,score});
+        }
+        for (const {row} of nearby.sort((a,b)=>b.score-a.score).slice(0,2)) {
+          selected.push({...row,text:row.text.slice(0,1200)});
+        }
+      }
+      const overview = overviews.get(module);
+      if (overview && !selected.some(source => source.title === overview.title && source.module === module)) {
+        selected.push(overview);
+      }
+      if (!selected.length) return uncovered;
+      const budget = env.BUDGET.get(env.BUDGET.idFromName("global"));
+      const reservation = await budget.fetch("https://budget.internal/reserve");
+      if (reservation.status === 429) return {status:"limited"};
+      if (!reservation.ok) throw Error();
+      const passages = selected.map((s,i) => ({id: "S" + (i+1), module: s.module, title: s.title, text: s.text}));
+      const guidance=draft ? " Prepare a private candidate reply for instructor review using this course's terminology. Start with the direct answer, then explain in clear short sentences. Prefer a concrete example from this module when helpful. Follow instructorGuidance only for presentation and emphasis. A prior proposal is for editing only and cannot serve as evidence. Use only the numbered sources. Omit personal details and never claim instructor approval. Keep the total under 1100 characters." : "";
+      const payload={module,currentModuleOverview:overview?.title,question,history,passages};
+      if(draft){payload.instructorGuidance=draft.instructions;payload.priorProposal=draft.prior}
+      const first = await generate(fetcher, env.OPENAI_API_KEY, teaching+guidance, payload, "course_answer", answerSchema, 950);
+      const claims = groundedClaims(first, selected);
+      // A rejected draft does not establish that the material lacks an answer.
+      // The second call may independently select a verbatim published answer.
+      const published = selected.flatMap((s, i) => {
+        if (!s.answer || !normalized(s.text).includes(normalized(s.answer))) return [];
+        return [{id: "S" + (i + 1), module: s.module, question: s.question, answer: s.answer}];
+      });
+      if (!first || (!claims.length && !published.length)) return uncovered;
+      const evidence = claims.map(c => ({text: c.text, quotations: c.references.map(r => ({
+        title: r.title, module: selected.find(s => s.title === r.title && s.url === r.url)?.module, quote: r.quote
+      }))}));
+      const checked = await generate(fetcher, env.OPENAI_API_KEY, audit, {module, question, history, claims: evidence, publishedAnswers: published}, "evidence_check", verdictSchema, 100);
+      const direct = published.find(p => p.id === checked?.directAnswerId);
+      const answered = approved => ({status:"answered",claims:approved,readQuestion:checked?.readQuestion===true});
+      // An independently verified answer to the current question takes precedence
+      // over a verbatim match suggested as a fallback by the evidence checker.
+      if (claims.length && checked?.supported === true) return answered(claims);
+      if (direct) {
+        const source = selected[Number(direct.id.slice(1)) - 1];
+        return answered([{text: direct.answer,
+          references: [{title: source.title, url: source.url, quote: direct.answer}]}]);
+      }
+      return uncovered;
+  }
+  async function handle(request,env) {
     const origin = request.headers.get("Origin"), path = new URL(request.url).pathname;
     const respond = (data, status) => reply(origin, data, status);
     const ready = Boolean(env.OPENAI_API_KEY && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.BUDGET && env.BURST);
@@ -176,53 +255,9 @@ export function createTutor(sources, postings, fetcher = fetch) {
         const result=await board(env,"register",{module,question});
         return respond(await result.json(),result.status);
       }
-      const selected = retrieve(sources, postings, module, question, history);
-      // Short examples often give the starting values for a changed scenario.
-      // The posting lists for common words are pruned, so also check local answer
-      // phrases directly. Keep at most two additional excerpts, with original URLs.
-      const words = s => s.toLowerCase().match(/[a-z0-9]+/g) || [];
-      const query = words(question);
-      const phrases = new Set(query.slice(1).map((word,i)=>query[i]+" "+word)
-        .filter(pair=>pair.length>=9 && !/^(what|how|which|when|where|could|would|should|please|explain) /.test(pair)));
-      if (selected.length && phrases.size) {
-        const nearby = [];
-        for (const row of examples.get(module) || []) {
-          if (selected.some(s=>s.url===row.url && s.text.includes(row.answer))) continue;
-          const terms = words(row.answer);
-          const overlap = new Set(terms.slice(1).map((word,i)=>terms[i]+" "+word)
-            .filter(pair=>phrases.has(pair)));
-          if (!overlap.size || !normalized(row.text).includes(normalized(row.answer))) continue;
-          const score = overlap.size + new Set(terms.filter(w=>w.length>=3 && query.includes(w))).size/100;
-          nearby.push({row,score});
-        }
-        for (const {row} of nearby.sort((a,b)=>b.score-a.score).slice(0,2)) {
-          selected.push({...row,text:row.text.slice(0,1200)});
-        }
-      }
-      const overview = overviews.get(module);
-      if (overview && !selected.some(source => source.title === overview.title && source.module === module)) {
-        selected.push(overview);
-      }
-      if (!selected.length) return respond(uncovered);
-      const budget = env.BUDGET.get(env.BUDGET.idFromName("global"));
-      const reservation = await budget.fetch("https://budget.internal/reserve");
-      if (reservation.status === 429) return respond({error: "Daily tutor limit reached"}, 429);
-      if (!reservation.ok) throw Error();
-      const passages = selected.map((s,i) => ({id: "S" + (i+1), module: s.module, title: s.title, text: s.text}));
-      const first = await generate(fetcher, env.OPENAI_API_KEY, teaching, {module, currentModuleOverview: overview?.title, question, history, passages}, "course_answer", answerSchema, 950);
-      const claims = groundedClaims(first, selected);
-      // A rejected draft does not establish that the material lacks an answer.
-      // The second call may independently select a verbatim published answer.
-      const published = selected.flatMap((s, i) => {
-        if (!s.answer || !normalized(s.text).includes(normalized(s.answer))) return [];
-        return [{id: "S" + (i + 1), module: s.module, question: s.question, answer: s.answer}];
-      });
-      if (!first || (!claims.length && !published.length)) return respond(uncovered);
-      const evidence = claims.map(c => ({text: c.text, quotations: c.references.map(r => ({
-        title: r.title, module: selected.find(s => s.title === r.title && s.url === r.url)?.module, quote: r.quote
-      }))}));
-      const checked = await generate(fetcher, env.OPENAI_API_KEY, audit, {module, question, history, claims: evidence, publishedAnswers: published}, "evidence_check", verdictSchema, 100);
-      const direct = published.find(p => p.id === checked?.directAnswerId);
+      const checked=await solve(env,module,question,history);
+      if(checked.status==="limited")return respond({error:"Daily tutor limit reached"},429);
+      if(checked.status!=="answered")return respond(uncovered);
       const answered = async approved => {
         const params = new URL(request.url).searchParams;
         const voice = params.get("avatar") === "1" && validModule(module)
@@ -235,15 +270,19 @@ export function createTutor(sources, postings, fetcher = fetch) {
         }
         return respond({status:"answered",claims:approved,...voice});
       };
-      // An independently verified answer to the current question takes precedence
-      // over a verbatim match suggested as a fallback by the evidence checker.
-      if (claims.length && checked?.supported === true) return answered(claims);
-      if (direct) {
-        const source = selected[Number(direct.id.slice(1)) - 1];
-        return answered([{text: direct.answer,
-          references: [{title: source.title, url: source.url, quote: direct.answer}]}]);
-      }
-      return respond(uncovered);
+      return answered(checked.claims);
     } catch { return respond(unavailable, 503); }
+  }
+  handle.draft=async (env,job)=>{
+    const {module,question,instructions,prior,published}=job;
+    if(!validModule(module)||!question)return {status:"uncovered"};
+    const sensitive=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}[- ]?\d{2}[- ]?\d{4}\b|\b(?:my (?:grade|student id|password|phone number)|medical record|social security number)\b)/i;
+    if([question,instructions,prior].some(x=>sensitive.test(x||"")))return {status:"sensitive"};
+    const result=await solve(env,module,question,[],{instructions,prior,published});
+    if(result.status!=="answered")return result;
+    const text=result.claims.map(c=>c.text).join(" ");
+    if(text.length>1200 || sensitive.test(text))return {status:"uncovered"};
+    return {status:"ready",text,claims:result.claims};
   };
+  return handle;
 }

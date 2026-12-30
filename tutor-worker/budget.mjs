@@ -16,7 +16,7 @@ export class TutorBudget {
 
   async fetch(request) {
     const path = request && new URL(request.url).pathname;
-    if (path === "/board") return inbox(this.sql,request);
+    if (path === "/board") return inbox(this.sql,request,this.storage);
     if (path === "/issue" || path === "/redeem") {
       this.sql.exec("CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, answer TEXT NOT NULL, expires INTEGER NOT NULL)");
       if (path === "/issue") {

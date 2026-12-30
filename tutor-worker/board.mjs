@@ -49,7 +49,7 @@ export async function privateRoute(req,env,path,readInput) {
       return send("code",{});
     }
     if(path==="/instructor/login") return send("login",{id:await digest(cookie(req,"attempt")),code:data.code});
-    if(["/instructor/list","/instructor/update","/instructor/logout"].includes(path))
+    if(["/instructor/list","/instructor/update","/instructor/regenerate","/instructor/preview","/instructor/publish","/instructor/logout"].includes(path))
       return send(path.split("/").pop(),{...data,sid:await digest(cookie(req,"instructor"))});
     return fail(404);
   } catch {return fail(400);}
@@ -57,7 +57,7 @@ export async function privateRoute(req,env,path,readInput) {
 
 // Only reachable via the private Durable Object binding. All state transitions
 // below are synchronous after inputs and digests are prepared.
-export async function inbox(sql,req) {
+export async function inbox(sql,req,storage) {
   const {op,data:d}=await req.json();
   const exec=(s,...args)=>sql.exec(s,...args).toArray();
   const ok=(body={},set)=>Response.json(body,set?{headers:{"Set-Cookie":set}}:{});
@@ -69,6 +69,10 @@ export async function inbox(sql,req) {
   exec("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY,expires INTEGER)");
   exec("CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY,subject TEXT,body TEXT,expiry INTEGER,priority INTEGER)");
   const now=Date.now();
+  setup(exec);
+  async function wake(){
+    if(storage && (await storage.getAlarm()??Infinity)>Date.now()+500)await storage.setAlarm(Date.now()+100);
+  }
   const clean=s=>typeof s==="string"?s.replace(/[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g," ").trim():"";
   if(op==="public"){
     const items=exec("SELECT id,question,status,revision,CASE WHEN status='published' THEN answer ELSE '' END AS answer FROM questions WHERE module=? AND status IN ('open','published') ORDER BY created DESC",d.module);
@@ -89,9 +93,12 @@ export async function inbox(sql,req) {
     const label=courses[course]+" · Module "+mod.slice(-2);
     exec("INSERT INTO mail VALUES(?,?,?,?,0)",id,"TeachReach · New question · "+label,
       label+"\n"+new Date(now).toISOString()+"\n\nStudent submission (unreviewed)\n"+q+"\n\nReview the wording before sharing it with students.",0);
+    queue(exec,id,q);
+    await wake();
     return ok({accepted:true});
   }
   if(op==="delivery"){
+    exec("DELETE FROM previews WHERE expires<=?",now);
     exec("DELETE FROM mail WHERE expiry>0 AND expiry<=?",now);
     exec("DELETE FROM attempts WHERE created<?",now-1440*minute);
     exec("DELETE FROM sessions WHERE expires<=?",now);
@@ -100,7 +107,12 @@ export async function inbox(sql,req) {
       exec("UPDATE questions SET notified=1 WHERE id=?",d.ack);
       return ok();
     }
-    return ok({messages:exec("SELECT id,subject,body,priority FROM mail ORDER BY priority DESC,rowid LIMIT 12")});
+    const messages=exec("SELECT m.id,m.subject,m.body,m.priority,p.state FROM mail m LEFT JOIN proposals p ON m.id=p.id LEFT JOIN questions q ON q.id=m.id WHERE p.due IS NULL OR q.created<=? ORDER BY m.priority DESC,m.rowid LIMIT 12",now-120000);
+    for(const m of messages)if(!m.priority){
+      if(m.state==="working"||m.state==="queued")m.body+="\n\nThe draft is still being prepared. Check the dashboard.";
+      m.body+="\n\nReview this submission\n"+domain+"/instructor#"+m.id;
+    }
+    return ok({messages});
   }
   if(op==="code"){
     const secret=token(), id=await digest(secret);
@@ -127,13 +139,112 @@ export async function inbox(sql,req) {
     exec("DELETE FROM sessions WHERE id=?",d.sid);
     return ok({},session("instructor","",0));
   }
-  if(op==="list") return ok({items:exec("SELECT * FROM questions ORDER BY created DESC")});
+  if(op==="list"){
+    const rows=exec("SELECT q.*,p.state AS draftState,p.result,w.question AS workingQuestion,w.answer AS workingAnswer FROM questions q LEFT JOIN proposals p USING(id) LEFT JOIN working w ON w.id=q.id AND w.revision=q.revision ORDER BY q.created DESC");
+    return ok({items:rows.map(({result,...q})=>({...q,proposal:result?JSON.parse(result):null,reason:flags[q.draftState]||""}))});
+  }
+  if(op==="regenerate"){
+    const q=clean(d.question),instructions=clean(d.instructions),prior=clean(d.prior);
+    if(!q||q.length>500||instructions.length>500||prior.length>1200)return fail(400);
+    const row=exec("SELECT status FROM questions WHERE id=? AND revision=?",d.id,d.revision)[0];
+    if(!row||!["review","open"].includes(row.status))return fail(409);
+    if(exec("SELECT id FROM proposals WHERE id=? AND due IS NOT NULL",d.id).length)return fail(409);
+    // Keep the working copy private even when the question is already open.
+    exec("INSERT INTO working VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET question=excluded.question,answer=excluded.answer,revision=excluded.revision",d.id,q,prior,d.revision);
+    queue(exec,d.id,q,instructions,prior);
+    await wake();
+    return ok({queued:true});
+  }
+  // Only an authenticated, separately confirmed preview can publish. Its text
+  // is immutable, session-bound, short-lived and consumed exactly once.
+  if(op==="preview"){
+    const q=clean(d.question),a=clean(d.answer);
+    if(!q||!a||q.length>500||a.length>1200)return fail(400);
+    if(!exec("SELECT id FROM questions WHERE id=? AND revision=? AND status!='archived'",d.id,d.revision).length)return fail(409);
+    const ticket=crypto.randomUUID();
+    exec("DELETE FROM previews WHERE sid=? AND id=?",d.sid,d.id);
+    exec("INSERT INTO previews VALUES(?,?,?,?,?,?,?)",ticket,d.sid,d.id,d.revision,q,a,now+5*minute);
+    return ok({ticket,question:q,answer:a});
+  }
+  if(op==="publish"){
+    if(d.approved!==true || typeof d.ticket!=="string" || Object.keys(d).some(k=>!["sid","ticket","approved"].includes(k)))return fail(400);
+    const item=exec("DELETE FROM previews WHERE ticket=? AND sid=? AND expires>? RETURNING *",d.ticket,d.sid,now)[0];
+    if(!item)return fail(409);
+    const updated=exec("UPDATE questions SET question=?,answer=?,status='published',revision=revision+1 WHERE id=? AND revision=? AND status!='archived' RETURNING revision",item.question,item.answer,item.id,item.revision)[0];
+    if(!updated)return fail(409);
+    exec("INSERT INTO approvals VALUES(?,?,?)",item.id,updated.revision,now);
+    cancel(exec,item.id);
+    return ok();
+  }
   if(op==="update"){
     const q=clean(d.question),a=clean(d.answer);
-    if(!["review","open","published","archived"].includes(d.status) || !q || q.length>500 || a.length>1200 ||
-      (d.status==="published" && !a)) return fail(400);
+    if(!["review","open","archived"].includes(d.status) || !q || q.length>500 || a.length>1200) return fail(400);
     const changed=exec("UPDATE questions SET question=?, answer=?, status=?, revision=revision+1 WHERE id=? AND revision=? RETURNING id",q,a,d.status,d.id,d.revision);
+    if(changed.length)exec("DELETE FROM working WHERE id=?",d.id);
+    if(changed.length && d.status==="archived")cancel(exec,d.id);
     return changed.length?ok():fail(409);
   }
   return fail(404);
+}
+
+function cancel(exec,id){
+  exec("DELETE FROM working WHERE id=?",id);
+  exec("UPDATE proposals SET state='cancelled',due=NULL,prior='',instructions='' WHERE id=? AND due IS NOT NULL",id);
+  exec("DELETE FROM previews WHERE id=?",id);
+}
+// Jobs run inside the private inbox object. No job writes an answer, a
+// publication ticket or a question status. Mail uses the initial result only.
+export const flags={
+  uncovered:"Course evidence is insufficient. Please answer manually or revise the question.",
+  sensitive:"Possible personal information. Remove identifying details before requesting a draft.",
+  limited:"The daily AI allowance has been reached. Retry later or write your own answer.",
+  failed:"Drafting was interrupted. Retry or write your own answer."
+};
+
+function setup(exec){
+  exec("CREATE TABLE IF NOT EXISTS proposals (id TEXT PRIMARY KEY, state TEXT, job TEXT, question TEXT, instructions TEXT, prior TEXT, result TEXT, attempts INTEGER, due INTEGER)");
+  exec("CREATE INDEX IF NOT EXISTS proposalDue ON proposals(due)");
+  exec("CREATE TABLE IF NOT EXISTS working (id TEXT PRIMARY KEY,question TEXT,answer TEXT,revision INTEGER)");
+  exec("CREATE TABLE IF NOT EXISTS previews (ticket TEXT PRIMARY KEY,sid TEXT,id TEXT,revision INTEGER,question TEXT,answer TEXT,expires INTEGER)");
+  exec("CREATE TABLE IF NOT EXISTS approvals (id TEXT,revision INTEGER,approvedAt INTEGER,PRIMARY KEY(id,revision))");
+}
+function queue(exec,id,question,instructions="",prior=""){
+  exec("INSERT INTO proposals VALUES(?, 'queued', ?, ?, ?, ?, NULL, 0, ?) ON CONFLICT(id) DO UPDATE SET state='queued',job=excluded.job,question=excluded.question,instructions=excluded.instructions,prior=excluded.prior,attempts=0,due=excluded.due",
+    id,crypto.randomUUID(),question,instructions,prior,Date.now());
+}
+function finish(exec,job,result){
+  const ready=result.status==="ready" && result.text && result.claims?.length;
+  const state=ready?"ready":Object.hasOwn(flags,result.status)?result.status:"failed";
+  const changed=exec("UPDATE proposals SET state=?,result=COALESCE(?,result),due=NULL,prior='',instructions='' WHERE id=? AND job=? AND state='working' RETURNING id",
+    state,ready?JSON.stringify({...result,question:job.question}):null,job.id,job.job);
+  if(!changed.length)return;
+  const copy=ready?"Private AI draft · awaiting instructor approval\n"+result.text+"\n\nSupporting material\n"+
+    [...new Set(result.claims.flatMap(c=>c.references.map(r=>r.title+"\nhttps://kauroy1994.github.io/TeachReach/"+r.url)))].join("\n")
+    :"Instructor review needed\n"+flags[state];
+  exec("UPDATE mail SET body=body || ? WHERE id=?", "\n\n"+copy,job.id);
+}
+
+export async function runQueue(storage,generate){
+  const exec=(s,...args)=>storage.sql.exec(s,...args).toArray();
+  setup(exec);
+  const now=Date.now();
+  const jobs=exec("SELECT p.*,q.module FROM proposals p JOIN questions q USING(id) WHERE due<=? AND q.status IN ('review','open') ORDER BY due LIMIT 3",now);
+  if(jobs.length){
+    // A lease allows recovery after termination or a transient provider error.
+    for(const j of jobs)exec("UPDATE proposals SET state='working',due=?,attempts=attempts+1 WHERE job=?",now+75000,j.job);
+    await storage.setAlarm(now+75000);
+    await Promise.all(jobs.map(async job=>{
+      if(job.attempts>=2){finish(exec,job,{status:"failed"});return}
+      const course=job.module.split("/")[0]+"/%";
+      const published=exec("SELECT module,question,answer FROM questions WHERE status='published' AND module LIKE ? ORDER BY created DESC LIMIT 200",course);
+      try{finish(exec,job,await generate({...job,published}))}
+      catch{
+        if(job.attempts<1)exec("UPDATE proposals SET state='queued',due=? WHERE job=? AND state='working'",Date.now()+5000,job.job);
+        else finish(exec,job,{status:"failed"});
+      }
+    }));
+  }
+  const next=exec("SELECT min(due) AS time FROM proposals")[0].time;
+  if(next!=null)await storage.setAlarm(Math.max(Date.now()+100,next));
+  else await storage.deleteAlarm();
 }
