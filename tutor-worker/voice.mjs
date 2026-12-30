@@ -37,7 +37,7 @@ export async function redeemVoice(env, data, ip, respond, fetcher) {
     if (transcript) refs.push({type:"text",text:transcript});
     step="network";
     const audio = await fetcher(endpoint, {
-      method:"POST", signal:AbortSignal.timeout(45000), redirect:"error",
+      method:"POST", signal:AbortSignal.timeout(45000), redirect:"manual",
       headers:{Authorization:"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json"},
       body:JSON.stringify({model:"fish-audio/s2.1-pro",input,input_references:refs,response_format:"mp3"})
     });
@@ -51,5 +51,8 @@ export async function redeemVoice(env, data, ip, respond, fetcher) {
     const headers = new Headers(respond(null,204).headers);
     headers.set("Content-Type","audio/mpeg");
     return new Response(audio.body,{headers});
-  } catch { return respond({error:"Voice unavailable",status:step},503); }
+  } catch (err) {
+    const reason = ["redirect","header","timeout","illegal invocation","connection","signal","network","subrequest","fetch"].find(t=>String(err.message).toLowerCase().includes(t));
+    return respond({error:"Voice unavailable",status:step+"-"+(reason || "retry")},503);
+  }
 }
