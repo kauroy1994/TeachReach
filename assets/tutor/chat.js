@@ -311,7 +311,7 @@ const narrow = matchMedia("(max-width:700px)");
 function revealAnswer(turn) {
   if (window.frameElement && !window.frameElement.getClientRects().length) return;
   turn.focus({preventScroll:true});
-  turn.scrollIntoView({block:narrow.matches?"start":"nearest",behavior:"instant"});
+  turn.scrollIntoView({block:narrow.matches || matchMedia("(max-height:500px)").matches ? "start" : "nearest",behavior:"instant"});
 }
 if (window.frameElement) {
   const frame=window.frameElement;

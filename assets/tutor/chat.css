@@ -132,3 +132,9 @@
   body.nesy .portrait h1 {font-size:1.5rem}
   .tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {font-size:.86rem;padding-inline:8px}
 }
+
+@media (max-height:500px) and (min-width:701px) {
+  [data-tr-tutor] .tr-tutor-turn {scroll-margin-top:calc(var(--tr-nav-height,40px) + 8px)}
+  .tr-voice .tr-tutor-actions button,[data-tr-tutor] .tr-voice .tr-tutor-actions button {min-height:44px}
+  .tr-voice [role=status]:empty {display:none}
+}
