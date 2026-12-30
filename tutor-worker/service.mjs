@@ -69,10 +69,18 @@ async function generate(fetcher, key, instructions, payload, name, schema, token
       messages: [{role: "system", content: instructions}, {role: "user", content: JSON.stringify(payload)}],
       response_format: {type: "json_schema", json_schema: {name, strict: true, schema}}})
   });
-  if (!response.ok) throw Error();
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.error;
+    const reason = ({
+      insufficient_quota: "quota", model_not_found: "model", invalid_api_key: "auth",
+      unsupported_parameter: "parameter", unsupported_value: "value", rate_limit_exceeded: "rate"
+    })[detail?.code];
+    const category = typeof reason === "string" ? reason : "http" + response.status;
+    throw new Error((name === "course_answer" ? "A" : "E") + "-" + category);
+  }
   const choice = (await response.json()).choices?.[0];
   if (choice?.message?.refusal) return null;
-  if (!choice || choice.finish_reason !== "stop" || !choice.message.content) throw Error();
+  if (!choice || choice.finish_reason !== "stop" || !choice.message.content) throw new Error(name === "course_answer" ? "A-output" : "E-output");
   return JSON.parse(choice.message.content);
 }
 
@@ -161,6 +169,10 @@ export function createTutor(sources, postings, fetcher = fetch) {
           references: [{title: source.title, url: source.url, quote: direct.answer}]}]});
       }
       return respond(claims.length && checked?.supported === true ? {status: "answered", claims} : uncovered);
-    } catch { return respond(unavailable, 503); }
+    } catch (err) {
+      // Return only a short diagnostic code, never question text or provider messages.
+      const code = /^[AE]-(?:[a-z]+|http\d{3})$/.test(err?.message) ? err.message : "worker";
+      return respond({...unavailable, code}, 503);
+    }
   };
 }

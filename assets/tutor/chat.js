@@ -157,7 +157,12 @@ async function liveAnswer(module, question, history, challenge, status) {
     body: JSON.stringify({module, question, history, token})
   });
   if (response.status === 429) throw new Error("The tutor has reached its question limit. Try again later or register your question.");
-  if (!response.ok) throw new Error(unavailable);
+  if (!response.ok) {
+    const code = (await response.json().catch(() => null))?.code;
+    const ref = typeof code === "string" && /^(?:[AE]-(?:[a-z]+|http\d{3})|worker)$/.test(code)
+      ? code : String(response.status);
+    throw new Error(unavailable + " (Reference " + ref + ")");
+  }
   const result = await response.json();
   if (result.status === "uncovered") return result;
   const validClaim = claim => typeof claim?.text === "string" && claim.text.trim() &&
