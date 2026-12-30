@@ -104,13 +104,13 @@ test('Drafts in every course require verified evidence and never create narratio
       assert.equal(payload.store,false);
       const data=JSON.parse(payload.messages[1].content);
       assert.equal(data.module,module);
-      const first=!!data.passages;
+      const first=!!data.excerpts;
       if(first){
-        assert.equal(data.instructorGuidance,"Keep it simple");
-        assert.equal(data.passages.length,2);
-        assert.match(data.passages[1].text,/Instructor-approved material/);
+        assert.equal(data.instructions,"Keep it simple");
+        assert.equal(data.excerpts.length,2);
+        assert.match(data.excerpts[1].quote,/Instructor-approved material/);
       }
-      const value=first?{claims:[{text:quote,evidence:[{id:"S1",quote}]}]}:{supported:allow,directAnswerId:"",readQuestion:true};
+      const value=first?{claims:[{text:quote,ids:["S1"]}]}:{grounded:true,relevant:allow};
       return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(value)}}]});
     });
     const job={module,question:"How do I use evidence?",instructions:"Keep it simple",published:[{module,question:"What counts as evidence?",answer:"Instructor-approved material"}]};
