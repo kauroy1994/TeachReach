@@ -1,3 +1,4 @@
+import { inbox } from "./board.mjs";
 // Counts and voice tickets use distinct private instances. No audio is persisted.
 export class TutorBudget {
   constructor(ctx, env) {
@@ -15,6 +16,7 @@ export class TutorBudget {
 
   async fetch(request) {
     const path = request && new URL(request.url).pathname;
+    if (path === "/board") return inbox(this.sql,request);
     if (path === "/issue" || path === "/redeem") {
       this.sql.exec("CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, answer TEXT NOT NULL, expires INTEGER NOT NULL)");
       if (path === "/issue") {

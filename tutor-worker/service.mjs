@@ -1,3 +1,4 @@
+import { board, privateRoute } from "./board.mjs";
 import { offerVoice, redeemVoice } from "./voice.mjs";
 import { retrieve } from "./retrieval.mjs";
 
@@ -127,8 +128,16 @@ export function createTutor(sources, postings, fetcher = fetch) {
     const respond = (data, status) => reply(origin, data, status);
     const ready = Boolean(env.OPENAI_API_KEY && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.BUDGET && env.BURST);
     if (path === "/" && request.method === "GET") return respond({service: "TeachReach office hours", configured: ready, model: MODEL});
+    if (path.startsWith("/instructor") || path==="/delivery") return privateRoute(request,env,path,readInput);
     if (origin !== SITE) return respond({error: "Forbidden"}, 403);
-    if (path !== "/config" && path !== "/ask" && path !== "/voice") return respond({error: "Unknown endpoint"}, 404);
+    if (path==="/questions") {
+      if(request.method==="OPTIONS") return respond(null,204);
+      const module=new URL(request.url).searchParams.get("module");
+      if (request.method!=="GET" || !validModule(module)) return respond({error:"Invalid module"},400);
+      try { return respond(await (await board(env,"public",{module})).json()); }
+      catch { return respond(unavailable,503); }
+    }
+    if (path !== "/register" && path !== "/config" && path !== "/ask" && path !== "/voice") return respond({error: "Unknown endpoint"}, 404);
     if (request.method === "OPTIONS") return respond(null, 204);
     if ((path === "/config" && request.method !== "GET") || (path !== "/config" && request.method !== "POST")) return respond({error: "Invalid method"}, 405);
     if (!ready) return respond(unavailable, 503);
@@ -138,6 +147,17 @@ export function createTutor(sources, postings, fetcher = fetch) {
     let input;
     try { input = await readInput(request); }
     catch { return respond({error: "Invalid question"}, 400); }
+    if (path==="/voice" && input?.publication) {
+      const {module,publication:id,revision,question,part,section}=input;
+      if(!validModule(module)||typeof id!=="string"||!Number.isInteger(revision)) return respond({error:"Invalid reference"},400);
+      const saved=await board(env,"voice",{module,id,revision});
+      if(!saved.ok) return respond({error:"Refresh to see the latest version"},404);
+      const pair=await saved.json();
+      if(question!==pair.question) return respond({error:"Unknown question"},400);
+      const data={module,question,part};
+      if(section==="question") data.section=section;
+      return redeemVoice(env,data,request.headers.get("CF-Connecting-IP"),respond,fetcher,new Map([[module,new Map([[question,pair.answer]])]]));
+    }
     if (path === "/voice") return redeemVoice(env,input,request.headers.get("CF-Connecting-IP"),respond,fetcher,catalog);
     if (!validInput(input)) return respond({error: "Invalid question"}, 400);
     const {module, question, history, token} = input;
@@ -149,8 +169,12 @@ export function createTutor(sources, postings, fetcher = fetch) {
         body: new URLSearchParams({secret: env.TURNSTILE_SECRET_KEY, response: token, remoteip: ip})});
       if (!challenge.ok) throw Error();
       const check = await challenge.json();
-      if (!check.success || check.hostname !== "kauroy1994.github.io" || check.action !== "teachreach_office") {
+      if (!check.success || check.hostname !== "kauroy1994.github.io" || check.action !== (path==="/register"?"teachreach_register":"teachreach_office")) {
         return respond({error: "Browser verification failed"}, 403);
+      }
+      if(path==="/register"){
+        const result=await board(env,"register",{module,question});
+        return respond(await result.json(),result.status);
       }
       const selected = retrieve(sources, postings, module, question, history);
       // Short examples often give the starting values for a changed scenario.
