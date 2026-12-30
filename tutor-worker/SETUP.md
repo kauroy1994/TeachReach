@@ -68,7 +68,7 @@ Run `node --test tutor-worker/board.test.mjs` with Node 24 to check privacy boun
 
 ### AI drafting and approval
 
-New registrations enqueue a private proposal. The Worker selects course sources and relevant approved answers, asks the existing tutor model to draft a response, verifies verbatim quotations and checks each claim against the evidence. Each attempt draws on the site's existing daily tutor budget. Possible identifying information, inadequate evidence, quota limits and service interruptions are flagged for review. The alert includes a direct link to the private record and the draft if available. Alerts can take an extra polling interval while the draft is prepared.
+New registrations enqueue a private proposal. The Worker selects course sources and relevant approved answers, asks the existing tutor model to draft a response, verifies verbatim quotations and checks each claim against the evidence. Each attempt draws on the site's existing daily tutor budget. When evidence is insufficient, one additional attempt rechecks related module examples under the same evidence rules. Possible identifying information, inadequate evidence, quota limits and service interruptions are flagged for review. The alert includes a direct link to the private record and the draft if available. If drafting is still in progress after two and a half minutes, the next mail check sends the question with a link to its status.
 
 Use **Regenerate draft** with optional instructions to request a revision. The current question and working answer are saved privately. Compare the proposal and its supporting passages before choosing **Use this draft**. Sharing just the question never shares the answer.
 

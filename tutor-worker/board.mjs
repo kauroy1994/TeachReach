@@ -107,7 +107,7 @@ export async function inbox(sql,req,storage) {
       exec("UPDATE questions SET notified=1 WHERE id=?",d.ack);
       return ok();
     }
-    const messages=exec("SELECT m.id,m.subject,m.body,m.priority,p.state FROM mail m LEFT JOIN proposals p ON m.id=p.id LEFT JOIN questions q ON q.id=m.id WHERE p.due IS NULL OR q.created<=? ORDER BY m.priority DESC,m.rowid LIMIT 12",now-120000);
+    const messages=exec("SELECT m.id,m.subject,m.body,m.priority,p.state FROM mail m LEFT JOIN proposals p ON m.id=p.id LEFT JOIN questions q ON q.id=m.id WHERE p.due IS NULL OR q.created<=? ORDER BY m.priority DESC,m.rowid LIMIT 12",now-150000);
     for(const m of messages)if(!m.priority){
       if(m.state==="working"||m.state==="queued")m.body+="\n\nThe draft is still being prepared. Check the dashboard.";
       m.body+="\n\nReview this submission\n"+domain+"/instructor#"+m.id;
@@ -221,7 +221,11 @@ function finish(exec,job,result){
   const copy=ready?"Private AI draft · awaiting instructor approval\n"+result.text+"\n\nSupporting material\n"+
     [...new Set(result.claims.flatMap(c=>c.references.map(r=>r.title+"\nhttps://kauroy1994.github.io/TeachReach/"+r.url)))].join("\n")
     :"Instructor review needed\n"+flags[state];
-  exec("UPDATE mail SET body=body || ? WHERE id=?", "\n\n"+copy,job.id);
+  const q=exec("SELECT module,created,original FROM questions WHERE id=?",job.id)[0];
+  const [course,mod]=q.module.split("/");
+  const intro=courses[course]+" · Module "+mod.slice(-2)+"\n"+new Date(q.created).toISOString()+
+    "\n\nStudent submission (unreviewed)\n"+q.original+"\n\nReview the wording before sharing it with students.";
+  exec("UPDATE mail SET body=? WHERE id=?",intro+"\n\n"+copy,job.id);
 }
 
 export async function runQueue(storage,generate){
@@ -231,7 +235,7 @@ export async function runQueue(storage,generate){
   const jobs=exec("SELECT p.*,q.module FROM proposals p JOIN questions q USING(id) WHERE due<=? AND q.status IN ('review','open') ORDER BY due LIMIT 3",now);
   if(jobs.length){
     // A lease allows recovery after termination or a transient provider error.
-    for(const j of jobs)exec("UPDATE proposals SET state='working',due=?,attempts=attempts+1 WHERE job=?",now+75000,j.job);
+    for(const j of jobs)exec("UPDATE proposals SET state='working',due=?,attempts=attempts+1 WHERE job=?",now+120000,j.job);
     await storage.setAlarm(now+75000);
     await Promise.all(jobs.map(async job=>{
       if(job.attempts>=2){finish(exec,job,{status:"failed"});return}

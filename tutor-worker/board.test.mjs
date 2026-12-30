@@ -120,6 +120,14 @@ test('Drafts in every course require verified evidence and never create narratio
     allow=false;
     assert.equal((await tutor.draft(env,job)).status,"uncovered");
     assert.equal((await tutor.draft(env,{...job,question:"Please email me at student@example.org"})).status,"sensitive");
-    assert.equal(calls,4);
+    assert.equal(calls,6);
+    const recovered=createTutor([source],{evidence:[0,20]},async(url,request)=>{
+      const p=JSON.parse(request.body);
+      const repair=p.messages[0].content.includes("first attempt");
+      const value=p.response_format.json_schema.name==="private_check"?{grounded:true,relevant:true}:
+        {claims:repair?[{text:quote,ids:["S1"]}]:[]};
+      return Response.json({choices:[{finish_reason:"stop",message:{content:JSON.stringify(value)}}]});
+    });
+    assert.equal((await recovered.draft(env,job)).status,"ready");
   }
 });
